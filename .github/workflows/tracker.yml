@@ -3,7 +3,7 @@ name: Game Time Tracker
 on:
   schedule:
     - cron: "0 */6 * * *"   # Sync matches every 6 hours
-    - cron: "0 2 * * 1"     # Post weekly leaderboard (Sunday night US Central)
+    - cron: "0 2 * * *"     # Post weekly leaderboard (Sunday night US Central)
   workflow_dispatch:
     inputs:
       post_now:
@@ -35,7 +35,7 @@ jobs:
           HENRIK_API_KEY: ${{ secrets.HENRIK_API_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          if [ "${{ github.event.schedule }}" = "0 2 * * 1" ] || [ "${{ inputs.post_now }}" = "true" ]; then
+          if [ "${{ github.event.schedule }}" = "0 2 * * *" ] || [ "${{ inputs.post_now }}" = "true" ]; then
             python tracker.py --post
           else
             python tracker.py
