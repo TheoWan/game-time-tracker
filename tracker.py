@@ -16,6 +16,7 @@ PLAYERS_FILE = "players.json"
 HISTORY_FILE = "history.json"
 LOCAL_TZ = ZoneInfo("America/Chicago")
 DAILY_LIMIT_SEC = 3600  # 1 hour per day
+LIMIT_PLAYER_NAME = "Theo"  # Only this player tracks the 1h/day cap
 
 
 def load_json(path: str, default):
@@ -41,11 +42,23 @@ def fmt_games(count: int) -> str:
     return f"{count} game" if count == 1 else f"{count} games"
 
 
+def riot_get(url: str, headers: dict, max_retries: int = 5):
+    for _ in range(max_retries):
+        resp = requests.get(url, headers=headers, timeout=15)
+        if resp.status_code == 429:
+            retry_after = int(resp.headers.get("Retry-After", 10)) + 1
+            print(f"[LoL] Rate limited (429). Sleeping {retry_after}s...")
+            time.sleep(retry_after)
+            continue
+        return resp
+    return resp
+
+
 def get_lol_puuid(name: str, tag: str, routing: str) -> str | None:
     if not RIOT_API_KEY:
         return None
     url = f"https://{routing}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{quote(name)}/{quote(tag)}"
-    resp = requests.get(url, headers={"X-Riot-Token": RIOT_API_KEY}, timeout=15)
+    resp = riot_get(url, headers={"X-Riot-Token": RIOT_API_KEY})
     if resp.status_code == 200:
         return resp.json().get("puuid")
     print(f"[LoL] PUUID lookup failed for {name}#{tag}: {resp.status_code} | {resp.text}")
@@ -66,30 +79,61 @@ def fetch_lol_matches(player: dict, history: dict):
             return
         history["puuids"][key] = puuid
 
+    now_local = datetime.now(LOCAL_TZ)
+    year_start_ts = int(datetime(now_local.year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
     headers = {"X-Riot-Token": RIOT_API_KEY}
-    ids_url = f"https://{routing}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?start=0&count=15"
-    resp = requests.get(ids_url, headers=headers, timeout=15)
-    if resp.status_code != 200:
-        print(f"[LoL] Match list failed for {key}: {resp.status_code}")
-        return
 
-    for mid in resp.json():
+    all_match_ids = []
+    start = 0
+    batch_size = 100
+
+    while True:
+        ids_url = (
+            f"https://{routing}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids"
+            f"?startTime={year_start_ts}&start={start}&count={batch_size}"
+        )
+        resp = riot_get(ids_url, headers=headers)
+        if resp.status_code != 200:
+            print(f"[LoL] Match list failed for {key} (start={start}): {resp.status_code}")
+            break
+        batch = resp.json()
+        if not batch:
+            break
+        all_match_ids.extend(batch)
+        if len(batch) < batch_size:
+            break
+        start += batch_size
+        time.sleep(1.25)
+
+    new_ids = [mid for mid in all_match_ids if f"{key}:lol:{mid}" not in history["matches"]]
+    if new_ids:
+        print(f"[LoL] Fetching {len(new_ids)} new matches for {key}...")
+
+    for mid in new_ids:
         entry_key = f"{key}:lol:{mid}"
-        if entry_key in history["matches"]:
-            continue
         m_url = f"https://{routing}.api.riotgames.com/lol/match/v5/matches/{mid}"
-        m_resp = requests.get(m_url, headers=headers, timeout=15)
+        m_resp = riot_get(m_url, headers=headers)
         if m_resp.status_code == 200:
             info = m_resp.json().get("info", {})
             duration = int(info.get("gameDuration", 0))
             start_ts = int(info.get("gameStartTimestamp", 0) // 1000)
+
+            won = None
+            for part in info.get("participants", []):
+                if part.get("puuid") == puuid:
+                    won = bool(part.get("win", False))
+                    break
+
             history["matches"][entry_key] = {
                 "player": key,
                 "game": "lol",
                 "started_at": start_ts,
                 "duration_sec": duration,
+                "won": won,
             }
-        time.sleep(0.2)
+        else:
+            print(f"[LoL] Match detail failed for {mid}: {m_resp.status_code}")
+        time.sleep(1.25)
 
 
 def fetch_val_matches(player: dict, history: dict):
@@ -105,6 +149,9 @@ def fetch_val_matches(player: dict, history: dict):
     if resp.status_code != 200:
         print(f"[VAL] Match list failed for {key}: {resp.status_code}")
         return
+
+    target_name = player["riot_name"].lower()
+    target_tag = player["riot_tag"].lower()
 
     for match in resp.json().get("data", []):
         meta = match.get("metadata", {})
@@ -124,11 +171,28 @@ def fetch_val_matches(player: dict, history: dict):
         else:
             start_ts = int(time.time())
 
+        won = None
+        player_team_id = None
+        for p in match.get("players", []):
+            if (
+                str(p.get("name", "")).lower() == target_name
+                and str(p.get("tag", "")).lower() == target_tag
+            ):
+                player_team_id = p.get("team_id")
+                break
+
+        if player_team_id is not None:
+            for team in match.get("teams", []):
+                if team.get("team_id") == player_team_id and "won" in team:
+                    won = bool(team["won"])
+                    break
+
         history["matches"][entry_key] = {
             "player": key,
             "game": "valorant",
             "started_at": start_ts,
             "duration_sec": duration,
+            "won": won,
         }
 
 
@@ -150,7 +214,6 @@ def post_leaderboard(players: list[dict], history: dict):
     pace_budget_sec = days_elapsed * DAILY_LIMIT_SEC
     annual_budget_sec = days_in_year * DAILY_LIMIT_SEC
 
-    # Group all accounts sharing the same display_name, while keeping per-account totals
     stats = {}
     account_to_owner = {}
     for p in players:
@@ -165,6 +228,8 @@ def post_leaderboard(players: list[dict], history: dict):
                 "val_sec": 0,
                 "val_games": 0,
                 "week_sec": 0,
+                "wins": 0,
+                "losses": 0,
                 "accounts": {},
             }
         stats[owner]["accounts"][key] = {
@@ -192,6 +257,13 @@ def post_leaderboard(players: list[dict], history: dict):
                 s["val_games"] += 1
                 a["val_sec"] += m["duration_sec"]
                 a["val_games"] += 1
+
+            won = m.get("won")
+            if won is True:
+                s["wins"] += 1
+            elif won is False:
+                s["losses"] += 1
+
         if m["started_at"] >= week_cutoff_ts:
             s["week_sec"] += m["duration_sec"]
 
@@ -201,30 +273,47 @@ def post_leaderboard(players: list[dict], history: dict):
         reverse=True,
     )
 
-    any_over_pace = False
+    theo_over_pace = False
     lines = []
     for s in ranked:
         total_sec = s["lol_sec"] + s["val_sec"]
         avg_per_day = total_sec // days_elapsed
-        diff_sec = pace_budget_sec - total_sec
-        annual_left_sec = annual_budget_sec - total_sec
+        is_limit_player = s["name"].lower() == LIMIT_PLAYER_NAME.lower()
 
-        if diff_sec >= 0:
-            pace_status = f"✅ **Under pace** (`+{fmt_duration(diff_sec)}` banked)"
+        if is_limit_player:
+            diff_sec = pace_budget_sec - total_sec
+            annual_left_sec = annual_budget_sec - total_sec
+
+            if diff_sec >= 0:
+                pace_status = f"✅ **Under pace** (`+{fmt_duration(diff_sec)}` banked)"
+            else:
+                theo_over_pace = True
+                pace_status = f"🚨 **Over pace** (`-{fmt_duration(abs(diff_sec))}` over limit)"
+
+            block = (
+                f"### {s['name']} — `{fmt_duration(total_sec)}` YTD (`{fmt_duration(avg_per_day)}`/day)\n"
+                f"> {pace_status}\n"
+                f"> **League of Legends:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])}) • "
+                f"**Valorant:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})\n"
+                f"> **Last 7 Days:** `{fmt_duration(s['week_sec'])}` • "
+                f"**{year} Budget Left:** `{fmt_duration(annual_left_sec)}` / `{days_in_year}h`"
+            )
         else:
-            any_over_pace = True
-            pace_status = f"🚨 **Over pace** (`-{fmt_duration(abs(diff_sec))}` over limit)"
+            decided = s["wins"] + s["losses"]
+            if decided > 0:
+                wr = (s["wins"] / decided) * 100
+                wr_line = f"🏆 **Win Rate:** `{wr:.1f}%` ({s['wins']}W - {s['losses']}L)"
+            else:
+                wr_line = "🏆 **Win Rate:** `N/A`"
 
-        block = (
-            f"### {s['name']} — `{fmt_duration(total_sec)}` YTD (`{fmt_duration(avg_per_day)}`/day)\n"
-            f"> {pace_status}\n"
-            f"> **League of Legends:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])}) • "
-            f"**Valorant:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})\n"
-            f"> **Last 7 Days:** `{fmt_duration(s['week_sec'])}` • "
-            f"**{year} Budget Left:** `{fmt_duration(annual_left_sec)}` / `{days_in_year}h`"
-        )
+            block = (
+                f"### {s['name']} — `{fmt_duration(total_sec)}` YTD (`{fmt_duration(avg_per_day)}`/day)\n"
+                f"> {wr_line}\n"
+                f"> **League of Legends:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])}) • "
+                f"**Valorant:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})\n"
+                f"> **Last 7 Days:** `{fmt_duration(s['week_sec'])}`"
+            )
 
-        # Show individual account breakdown when a player has multiple accounts
         if len(s["accounts"]) > 1:
             acc_lines = ["\n**Accounts**"]
             sorted_accs = sorted(
@@ -244,9 +333,9 @@ def post_leaderboard(players: list[dict], history: dict):
         lines.append(block)
 
     embed = {
-        "title": f"📅 {year} Game Time Tracker (Day {days_elapsed}/{days_in_year} • 1h/day Cap)",
+        "title": f"📅 {year} Game Time Tracker (Day {days_elapsed}/{days_in_year})",
         "description": "\n\n".join(lines) if lines else "No players configured.",
-        "color": 15548997 if any_over_pace else 5763719,
+        "color": 15548997 if theo_over_pace else 5763719,
         "footer": {
             "text": f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}"
         },
