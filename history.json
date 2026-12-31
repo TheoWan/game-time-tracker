@@ -1,5 +1,8 @@
 {
-  "puuids": {},
+  "puuids": {
+    "China#Wan": "lovwsutIxoBbkLk5kaTCmJudowwb2GRkz5NA4hmBhiQa5PxIh-TIBAyVpC6hZQsjL1l8qorLKxtpEw",
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU": "xhBXfzwCCnanJSEH85iPoGNtR8to5rvjS-uVy2rTRqdPVlDv1mNyqycw49yxfl1zrbKrgp4vLKFikg"
+  },
   "matches": {
     "China#Wan:valorant:1cd39be8-467a-4be4-b15e-67431237c83a": {
       "player": "China#Wan",
@@ -120,6 +123,186 @@
       "game": "valorant",
       "started_at": 1797486976,
       "duration_sec": 1404
+    },
+    "China#Wan:lol:NA1_5705091505": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1798169785,
+      "duration_sec": 1640
+    },
+    "China#Wan:lol:NA1_5705080104": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1798168094,
+      "duration_sec": 1397
+    },
+    "China#Wan:lol:NA1_5704914065": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1798148155,
+      "duration_sec": 1145
+    },
+    "China#Wan:lol:NA1_5704888264": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1798145680,
+      "duration_sec": 2134
+    },
+    "China#Wan:lol:NA1_5704876970": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1798143588,
+      "duration_sec": 1815
+    },
+    "China#Wan:lol:NA1_5704796844": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1798131235,
+      "duration_sec": 1764
+    },
+    "China#Wan:lol:NA1_5703967926": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1798001916,
+      "duration_sec": 2294
+    },
+    "China#Wan:lol:NA1_5703928007": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1797999090,
+      "duration_sec": 960
+    },
+    "China#Wan:lol:NA1_5703895543": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1797997003,
+      "duration_sec": 1569
+    },
+    "China#Wan:lol:NA1_5702291931": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1797778298,
+      "duration_sec": 1813
+    },
+    "China#Wan:lol:NA1_5702287876": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1797776156,
+      "duration_sec": 1787
+    },
+    "China#Wan:lol:NA1_5702277997": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1797773139,
+      "duration_sec": 1475
+    },
+    "China#Wan:lol:NA1_5700496254": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1797528511,
+      "duration_sec": 2332
+    },
+    "China#Wan:lol:NA1_5700490276": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1797526495,
+      "duration_sec": 1743
+    },
+    "China#Wan:lol:NA1_5700484132": {
+      "player": "China#Wan",
+      "game": "lol",
+      "started_at": 1797524933,
+      "duration_sec": 1155
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5708997815": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798700963,
+      "duration_sec": 1882
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5708968213": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798698634,
+      "duration_sec": 1982
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5708944386": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798696808,
+      "duration_sec": 1413
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5708919674": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798695041,
+      "duration_sec": 1408
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5708895339": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798693115,
+      "duration_sec": 1592
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5705881893": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798278472,
+      "duration_sec": 1432
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5705868190": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798276116,
+      "duration_sec": 1552
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5705850559": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798273754,
+      "duration_sec": 1803
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5705778406": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798265347,
+      "duration_sec": 2135
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5705761344": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798263841,
+      "duration_sec": 905
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5705739229": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798261630,
+      "duration_sec": 1267
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5704539256": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798086133,
+      "duration_sec": 2137
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5704515720": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798085045,
+      "duration_sec": 911
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5704486481": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798082796,
+      "duration_sec": 1869
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU:lol:NA1_5704463733": {
+      "player": "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU",
+      "game": "lol",
+      "started_at": 1798081117,
+      "duration_sec": 1364
     }
   }
 }
