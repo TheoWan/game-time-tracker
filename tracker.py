@@ -4,6 +4,7 @@ import os
 import time
 from datetime import datetime, timezone
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -13,6 +14,8 @@ DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
 
 PLAYERS_FILE = "players.json"
 HISTORY_FILE = "history.json"
+LOCAL_TZ = ZoneInfo("America/Chicago")
+DAILY_LIMIT_SEC = 3600  # 1 hour per day
 
 
 def load_json(path: str, default):
@@ -124,12 +127,24 @@ def fetch_val_matches(player: dict, history: dict):
         }
 
 
-def post_leaderboard(players: list[dict], history: dict, days: int = 7):
+def post_leaderboard(players: list[dict], history: dict):
     if not DISCORD_WEBHOOK_URL:
         print("DISCORD_WEBHOOK_URL is not set; skipping post.")
         return
 
-    cutoff = int(time.time()) - (days * 86400)
+    now_local = datetime.now(LOCAL_TZ)
+    year = now_local.year
+    year_start = datetime(year, 1, 1, tzinfo=LOCAL_TZ)
+    year_start_ts = int(year_start.timestamp())
+    week_cutoff_ts = int(time.time()) - (7 * 86400)
+
+    days_elapsed = (now_local.date() - year_start.date()).days + 1
+    is_leap = (year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)
+    days_in_year = 366 if is_leap else 365
+
+    pace_budget_sec = days_elapsed * DAILY_LIMIT_SEC
+    annual_budget_sec = days_in_year * DAILY_LIMIT_SEC
+
     stats = {}
     for p in players:
         key = f"{p['riot_name']}#{p['riot_tag']}"
@@ -139,18 +154,22 @@ def post_leaderboard(players: list[dict], history: dict, days: int = 7):
             "lol_games": 0,
             "val_sec": 0,
             "val_games": 0,
+            "week_sec": 0,
         }
 
     for m in history["matches"].values():
-        if m["started_at"] < cutoff or m["player"] not in stats:
+        if m["player"] not in stats:
             continue
         s = stats[m["player"]]
-        if m["game"] == "lol":
-            s["lol_sec"] += m["duration_sec"]
-            s["lol_games"] += 1
-        elif m["game"] == "valorant":
-            s["val_sec"] += m["duration_sec"]
-            s["val_games"] += 1
+        if m["started_at"] >= year_start_ts:
+            if m["game"] == "lol":
+                s["lol_sec"] += m["duration_sec"]
+                s["lol_games"] += 1
+            elif m["game"] == "valorant":
+                s["val_sec"] += m["duration_sec"]
+                s["val_games"] += 1
+        if m["started_at"] >= week_cutoff_ts:
+            s["week_sec"] += m["duration_sec"]
 
     ranked = sorted(
         stats.values(),
@@ -158,33 +177,46 @@ def post_leaderboard(players: list[dict], history: dict, days: int = 7):
         reverse=True,
     )
 
+    any_over_pace = False
     lines = []
-    for idx, s in enumerate(ranked, start=1):
+    for s in ranked:
         total_sec = s["lol_sec"] + s["val_sec"]
+        avg_per_day = total_sec // days_elapsed
+        diff_sec = pace_budget_sec - total_sec
+        annual_left_sec = annual_budget_sec - total_sec
+
+        if diff_sec >= 0:
+            pace_status = f"✅ **Under pace** (`+{fmt_duration(diff_sec)}` banked)"
+        else:
+            any_over_pace = True
+            pace_status = f"🚨 **Over pace** (`-{fmt_duration(abs(diff_sec))}` over limit)"
+
         lines.append(
-            f"**{idx}. {s['name']}** — `{fmt_duration(total_sec)}` total\n"
-            f"   • LoL: `{fmt_duration(s['lol_sec'])}` ({s['lol_games']} games) | "
-            f"VAL: `{fmt_duration(s['val_sec'])}` ({s['val_games']} games)"
+            f"**{s['name']}** — `{fmt_duration(total_sec)}` YTD (`{fmt_duration(avg_per_day)}`/day)\n"
+            f"   • {pace_status}\n"
+            f"   • **LoL:** `{fmt_duration(s['lol_sec'])}` ({s['lol_games']}g) | "
+            f"**VAL:** `{fmt_duration(s['val_sec'])}` ({s['val_games']}g)\n"
+            f"   • **Last 7 Days:** `{fmt_duration(s['week_sec'])}` | "
+            f"**{year} Budget Left:** `{fmt_duration(annual_left_sec)}` / `{days_in_year}h`"
         )
 
     embed = {
-        "title": f"🏆 Weekly Game Time Leaderboard (Last {days} Days)",
-        "description": "\n\n".join(lines) if lines else "No matches recorded this week.",
-        "color": 5793266,
+        "title": f"📅 {year} Game Time Tracker (Day {days_elapsed}/{days_in_year} • 1h/day Cap)",
+        "description": "\n\n".join(lines) if lines else "No players configured.",
+        "color": 15548997 if any_over_pace else 5763719,  # Red if over pace, Green if within pace
         "footer": {
-            "text": f"True in-game time only • Updated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
+            "text": f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}"
         },
     }
 
     resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": [embed]}, timeout=15)
     resp.raise_for_status()
-    print("Leaderboard posted to Discord.")
+    print("Yearly tracker posted to Discord.")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--post", action="store_true", help="Post weekly leaderboard to Discord")
-    parser.add_argument("--days", type=int, default=7, help="Lookback window in days")
+    parser.add_argument("--post", action="store_true", help="Post yearly tracker to Discord")
     args = parser.parse_args()
 
     players = load_json(PLAYERS_FILE, [])
@@ -197,7 +229,7 @@ def main():
     save_json(HISTORY_FILE, history)
 
     if args.post:
-        post_leaderboard(players, history, days=args.days)
+        post_leaderboard(players, history)
 
 
 if __name__ == "__main__":
