@@ -2,7 +2,7 @@ import argparse
 import json
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
@@ -145,22 +145,28 @@ def post_leaderboard(players: list[dict], history: dict):
     pace_budget_sec = days_elapsed * DAILY_LIMIT_SEC
     annual_budget_sec = days_in_year * DAILY_LIMIT_SEC
 
+    # Group all accounts sharing the same display_name into one combined entry
     stats = {}
+    account_to_owner = {}
     for p in players:
         key = f"{p['riot_name']}#{p['riot_tag']}"
-        stats[key] = {
-            "name": p["display_name"],
-            "lol_sec": 0,
-            "lol_games": 0,
-            "val_sec": 0,
-            "val_games": 0,
-            "week_sec": 0,
-        }
+        owner = p["display_name"].strip()
+        account_to_owner[key] = owner
+        if owner not in stats:
+            stats[owner] = {
+                "name": owner,
+                "lol_sec": 0,
+                "lol_games": 0,
+                "val_sec": 0,
+                "val_games": 0,
+                "week_sec": 0,
+            }
 
     for m in history["matches"].values():
-        if m["player"] not in stats:
+        owner = account_to_owner.get(m["player"])
+        if not owner:
             continue
-        s = stats[m["player"]]
+        s = stats[owner]
         if m["started_at"] >= year_start_ts:
             if m["game"] == "lol":
                 s["lol_sec"] += m["duration_sec"]
@@ -203,7 +209,7 @@ def post_leaderboard(players: list[dict], history: dict):
     embed = {
         "title": f"📅 {year} Game Time Tracker (Day {days_elapsed}/{days_in_year} • 1h/day Cap)",
         "description": "\n\n".join(lines) if lines else "No players configured.",
-        "color": 15548997 if any_over_pace else 5763719,  # Red if over pace, Green if within pace
+        "color": 15548997 if any_over_pace else 5763719,
         "footer": {
             "text": f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}"
         },
