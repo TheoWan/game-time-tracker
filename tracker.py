@@ -45,6 +45,8 @@ def get_lol_puuid(name: str, tag: str, routing: str) -> str | None:
     if resp.status_code == 200:
         return resp.json().get("puuid")
     print(f"[LoL] PUUID lookup failed for {name}#{tag}: {resp.status_code}")
+    print(f"[LoL] PUUID lookup failed for {name}#{tag}: {resp.status_code} | {resp.text}")
+    print(f"[LoL] Key check: starts_with_RGAPI={RIOT_API_KEY.startswith('RGAPI-')}, length={len(RIOT_API_KEY)}")
     return None
 
 
