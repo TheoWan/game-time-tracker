@@ -1,0 +1,50 @@
+name: Game Time Tracker
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # Sync matches every 6 hours
+    - cron: "0 2 * * 1"     # Post weekly leaderboard (Sunday night US Central)
+  workflow_dispatch:
+    inputs:
+      post_now:
+        description: "Post leaderboard to Discord now?"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tracker
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+          HENRIK_API_KEY: ${{ secrets.HENRIK_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ "${{ github.event.schedule }}" = "0 2 * * 1" ] || [ "${{ inputs.post_now }}" = "true" ]; then
+            python tracker.py --post
+          else
+            python tracker.py
+          fi
+
+      - name: Commit updated match history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add history.json
+          git diff --staged --quiet || git commit -m "Update match history"
+          git push
