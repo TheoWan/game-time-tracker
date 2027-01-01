@@ -473,10 +473,16 @@ def build_summary_and_embeds(players: list[dict], history: dict):
     ranked_players = sorted(stats.values(), key=lambda x: x["lol_sec"] + x["val_sec"], reverse=True)
     ranks_cache = history.get("ranks", {})
 
-    embeds = []
+    embeds = [
+        {
+            "title": f"📅 {year} Game Time Tracker (Day {days_elapsed}/{days_in_year})",
+            **({"url": DASHBOARD_URL} if DASHBOARD_URL.startswith("http") else {}),
+            "color": 3447003,
+        }
+    ]
     summary_players = {}
 
-    for idx, s in enumerate(ranked_players):
+    for s in ranked_players:
         total_sec = s["lol_sec"] + s["val_sec"]
         is_limit = s["name"].lower() == LIMIT_PLAYER_NAME.lower()
         today_wl = f" ({s['today_wins']}W-{s['today_losses']}L)" if (s["today_wins"] + s["today_losses"]) else ""
@@ -546,14 +552,11 @@ def build_summary_and_embeds(players: list[dict], history: dict):
         if acc_lines:
             desc_lines.append("\n" + "\n".join(acc_lines))
 
-        embed = {
+        embeds.append({
             "title": f"{s['name']} — {fmt_duration(total_sec)} YTD",
             "description": "\n".join(desc_lines),
             "color": embed_color,
-        }
-        if idx == 0 and DASHBOARD_URL.startswith("http"):
-            embed["url"] = DASHBOARD_URL
-        embeds.append(embed)
+        })
 
         summary_players[s["name"].lower()] = {
             "name": s["name"], "ytd": fmt_duration(total_sec), "ytd_sec": total_sec,
