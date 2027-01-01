@@ -259,4 +259,763 @@
       margin-left: 8px;
     }
     .account-links a:hover { text-decoration: underline; }
-    .account-meta { font-size: 0.8rem
+    .account-meta { font-size: 0.8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .chart-bars {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 8px;
+      align-items: end;
+      height: 150px;
+      padding-top: 12px;
+    }
+    .bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 6px; }
+    .bar-stack {
+      width: 100%;
+      max-width: 34px;
+      border-radius: 6px 6px 2px 2px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column-reverse;
+      background: var(--card-2);
+    }
+    .bar-lol { background: var(--lol); width: 100%; }
+    .bar-val { background: var(--val); width: 100%; }
+    .bar-lbl { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+    .bar-val-lbl { font-size: 0.7rem; color: var(--muted); }
+
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .win-pill { color: var(--green); font-weight: 700; }
+    .loss-pill { color: var(--red); font-weight: 700; }
+    .game-lol { color: var(--lol); font-weight: 600; }
+    .game-val { color: var(--val); font-weight: 600; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .error-box {
+      background: var(--red-soft);
+      border: 1px solid var(--red);
+      color: #fecaca;
+      padding: 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>Game Time Tracker</h1>
+        <div class="subtitle" id="headerSubtitle">Loading live data from history.json...</div>
+      </div>
+      <div class="controls">
+        <select id="yearSelect" aria-label="Select Year"></select>
+      </div>
+    </header>
+
+    <div id="errorBox" class="error-box" style="display:none;"></div>
+    <div id="app"></div>
+
+    <footer>
+      Synced automatically via GitHub Actions • Timezone: America/Chicago (CST/CDT)
+    </footer>
+  </div>
+
+  <script>
+    const LOCAL_TZ = "America/Chicago";
+    const DAILY_LIMIT_SEC = 3600;
+    const LIMIT_PLAYER_NAME = "Theo";
+    const BET_START = "2027-09-25";
+    const BET_END = "2028-09-25";
+
+    let rawPlayers = [];
+    let rawHistory = { puuids: {}, matches: {}, ranks: {} };
+    let selectedYear = null;
+    let selectedPlayer = "ALL"; // Default = "All"
+
+    const dateFmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: LOCAL_TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+
+    const dateTimeFmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: LOCAL_TZ,
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    function toLocalDateStr(unixSec) {
+      return dateFmt.format(new Date(unixSec * 1000));
+    }
+
+    function fmtDuration(seconds) {
+      const s = Math.max(0, Math.floor(seconds || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      return `${h}h ${String(m).padStart(2, "0")}m`;
+    }
+
+    function fmtGames(n) {
+      return n === 1 ? "1 game" : `${n} games`;
+    }
+
+    function isLeapYear(y) {
+      return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    }
+
+    function daysBetween(startStr, endStr) {
+      const [y1, m1, d1] = startStr.split("-").map(Number);
+      const [y2, m2, d2] = endStr.split("-").map(Number);
+      return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+    }
+
+    function dayOfYear(dateStr) {
+      return daysBetween(`${dateStr.slice(0, 4)}-01-01`, dateStr) + 1;
+    }
+
+    function addDaysUTC(dateStr, delta) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + delta));
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function buildLinks(riotName, riotTag, opggRegion, hasLol, hasVal) {
+      const opgg = `https://www.op.gg/summoners/${encodeURIComponent(opggRegion || "na")}/${encodeURIComponent(riotName)}-${encodeURIComponent(riotTag)}`;
+      const val = `https://tracker.gg/valorant/profile/riot/${encodeURIComponent(`${riotName}#${riotTag}`)}/overview`;
+      let html = "";
+      if (hasLol || !hasVal) {
+        html += `<a href="${opgg}" target="_blank" rel="noopener">OP.GG</a>`;
+      }
+      if (hasVal || !hasLol) {
+        html += `<a href="${val}" target="_blank" rel="noopener">Tracker.gg</a>`;
+      }
+      return html;
+    }
+
+    function calcStreak(results) {
+      if (!results.length) return "";
+      const sorted = [...results].sort((a, b) => a.ts - b.ts);
+      const last = sorted[sorted.length - 1].won;
+      let count = 0;
+      for (let i = sorted.length - 1; i >= 0; i--) {
+        if (sorted[i].won === last) count++;
+        else break;
+      }
+      if (count < 2) return "";
+      return last
+        ? `<span class="badge badge-green">🔥 ${count}W</span>`
+        : `<span class="badge badge-red">❄️ ${count}L</span>`;
+    }
+
+    function fmtWrHtml(wins, losses, results) {
+      const decided = wins + losses;
+      if (decided === 0) return "N/A";
+      const pct = ((wins / decided) * 100).toFixed(1);
+      return `${pct}% (${wins}W - ${losses}L) ${calcStreak(results)}`;
+    }
+
+    function calcTopPick(map) {
+      const entries = Object.entries(map);
+      if (!entries.length) return null;
+      entries.sort((a, b) => b[1].games - a[1].games);
+      const [name, d] = entries[0];
+      const decided = d.wins + d.losses;
+      const wr = decided > 0 ? `${Math.round((d.wins / decided) * 100)}% WR` : "";
+      const kda = d.deaths === 0 ? "Perfect KDA" : `${((d.kills + d.assists) / d.deaths).toFixed(2)} KDA`;
+      return `${esc(name)} (${d.games}g${wr ? " • " + wr : ""} • ${kda})`;
+    }
+
+    function computeYearData(year) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const todayStr = toLocalDateStr(nowSec);
+      const currentYear = Number(todayStr.slice(0, 4));
+      const daysInYear = isLeapYear(year) ? 366 : 365;
+      const daysElapsed = year === currentYear ? dayOfYear(todayStr) : (year < currentYear ? daysInYear : 1);
+      const weekCutoffSec = nowSec - 7 * 86400;
+
+      const stats = {};
+      const accountToOwner = {};
+
+      for (const p of rawPlayers) {
+        const key = `${p.riot_name}#${p.riot_tag}`;
+        const owner = (p.display_name || key).trim();
+        accountToOwner[key] = owner;
+        if (!stats[owner]) {
+          stats[owner] = {
+            name: owner,
+            lolSec: 0, lolGames: 0,
+            valSec: 0, valGames: 0,
+            todaySec: 0, todayWins: 0, todayLosses: 0,
+            weekSec: 0,
+            lolRankedWins: 0, lolRankedLosses: 0, lolRankedResults: [],
+            valRankedWins: 0, valRankedLosses: 0, valRankedResults: [],
+            dailySecs: {},
+            betSec: 0,
+            betDailySecs: {},
+            lolChamps: {}, valAgents: {},
+            accounts: {},
+          };
+        }
+        stats[owner].accounts[key] = {
+          riot_name: p.riot_name,
+          riot_tag: p.riot_tag,
+          opgg_region: p.opgg_region || "na",
+          lolSec: 0, lolGames: 0,
+          valSec: 0, valGames: 0,
+        };
+      }
+
+      const yearMatches = [];
+
+      for (const m of Object.values(rawHistory.matches || {})) {
+        const owner = accountToOwner[m.player];
+        if (!owner) continue;
+        const s = stats[owner];
+        const a = s.accounts[m.player];
+        const dStr = toLocalDateStr(m.started_at);
+        const dur = Number(m.duration_sec || 0);
+        // Fallback: legacy 2026 matches without "ranked" key count toward WR
+        const isRanked = m.ranked !== false;
+
+        if (dStr >= BET_START && dStr < BET_END) {
+          s.betSec += dur;
+          s.betDailySecs[dStr] = (s.betDailySecs[dStr] || 0) + dur;
+        }
+
+        const mYear = Number(dStr.slice(0, 4));
+        if (mYear !== year) continue;
+
+        s.dailySecs[dStr] = (s.dailySecs[dStr] || 0) + dur;
+
+        if (m.game === "lol") {
+          s.lolSec += dur; s.lolGames++;
+          a.lolSec += dur; a.lolGames++;
+        } else if (m.game === "valorant") {
+          s.valSec += dur; s.valGames++;
+          a.valSec += dur; a.valGames++;
+        }
+
+        if (isRanked && typeof m.won === "boolean") {
+          if (m.game === "lol") {
+            if (m.won) s.lolRankedWins++;
+            else s.lolRankedLosses++;
+            s.lolRankedResults.push({ ts: m.started_at, won: m.won });
+          } else if (m.game === "valorant") {
+            if (m.won) s.valRankedWins++;
+            else s.valRankedLosses++;
+            s.valRankedResults.push({ ts: m.started_at, won: m.won });
+          }
+        }
+
+        if (m.champ) {
+          const bucket = m.game === "lol" ? s.lolChamps : s.valAgents;
+          if (!bucket[m.champ]) {
+            bucket[m.champ] = { games: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0 };
+          }
+          const e = bucket[m.champ];
+          e.games++;
+          if (m.won === true) e.wins++;
+          else if (m.won === false) e.losses++;
+          e.kills += Number(m.kills || 0);
+          e.deaths += Number(m.deaths || 0);
+          e.assists += Number(m.assists || 0);
+        }
+
+        if (dStr === todayStr) {
+          s.todaySec += dur;
+          if (m.won === true) s.todayWins++;
+          else if (m.won === false) s.todayLosses++;
+        }
+        if (m.started_at >= weekCutoffSec) {
+          s.weekSec += dur;
+        }
+
+        yearMatches.push({ ...m, owner, dateStr: dStr });
+      }
+
+      yearMatches.sort((a, b) => b.started_at - a.started_at);
+
+      return {
+        year, todayStr, currentYear, daysInYear, daysElapsed,
+        players: Object.values(stats).sort((a, b) => (b.lolSec + b.valSec) - (a.lolSec + a.valSec)),
+        yearMatches,
+      };
+    }
+
+    function renderBetBanner(theo, todayStr) {
+      const betTotalDays = daysBetween(BET_START, BET_END);
+      const betBudgetSec = betTotalDays * DAILY_LIMIT_SEC;
+
+      if (todayStr < BET_START) {
+        const daysUntil = daysBetween(todayStr, BET_START);
+        return `
+          <div class="card">
+            <div class="card-title">
+              <span>${esc(theo.name)}'s 1h/Day Bet (Sep 25, 2027 – Sep 25, 2028)</span>
+              <span class="badge badge-blue">⏳ Starts in ${daysUntil} days</span>
+            </div>
+            <div class="banner-grid">
+              <div class="stat-box">
+                <div class="stat-label">Countdown</div>
+                <div class="stat-value">${daysUntil} days</div>
+                <div class="stat-sub">Begins Sep 25, 2027</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Bet Playtime</div>
+                <div class="stat-value">0h 00m</div>
+                <div class="stat-sub">Pre-bet games don't count</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Total Bet Cap</div>
+                <div class="stat-value">${betTotalDays}h 00m</div>
+                <div class="stat-sub">1h/day for ${betTotalDays} days</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const isActive = todayStr < BET_END;
+      const betDaysElapsed = isActive ? daysBetween(BET_START, todayStr) + 1 : betTotalDays;
+      const paceBudgetSec = betDaysElapsed * DAILY_LIMIT_SEC;
+      const diffSec = paceBudgetSec - theo.betSec;
+      const leftSec = Math.max(0, betBudgetSec - theo.betSec);
+      const avgPerDay = theo.betSec / betDaysElapsed;
+      const isUnder = diffSec >= 0;
+
+      let streak = 0;
+      let cursor = isActive ? todayStr : addDaysUTC(BET_END, -1);
+      while (cursor >= BET_START) {
+        if ((theo.betDailySecs[cursor] || 0) <= DAILY_LIMIT_SEC) {
+          streak++;
+          cursor = addDaysUTC(cursor, -1);
+        } else break;
+      }
+
+      const usedPct = Math.min(100, (theo.betSec / betBudgetSec) * 100);
+      const pacePct = Math.min(100, (betDaysElapsed / betTotalDays) * 100);
+      const badgeText = isActive
+        ? (isUnder ? `✅ Under pace (+${fmtDuration(diffSec)} banked)` : `🚨 Over pace (-${fmtDuration(Math.abs(diffSec))})`)
+        : (theo.betSec <= betBudgetSec ? `✅ Bet Passed!` : `🚨 Bet Failed`);
+
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>${esc(theo.name)}'s 1h/Day Bet (Sep 25, 2027 – Sep 25, 2028)</span>
+            <span class="badge ${isUnder ? "badge-green" : "badge-red"}">${badgeText}</span>
+          </div>
+          <div class="banner-grid">
+            <div class="stat-box">
+              <div class="stat-label">Bet Played</div>
+              <div class="stat-value">${fmtDuration(theo.betSec)}</div>
+              <div class="stat-sub">${fmtDuration(avgPerDay)} / day avg</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Pace Status</div>
+              <div class="stat-value ${isUnder ? "ok" : "warn"}">${isUnder ? "+" : "-"}${fmtDuration(Math.abs(diffSec))}</div>
+              <div class="stat-sub">Pace allowance: ${fmtDuration(paceBudgetSec)}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Bet Budget Left</div>
+              <div class="stat-value">${fmtDuration(leftSec)}</div>
+              <div class="stat-sub">of ${betTotalDays}h total cap</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Clean-Day Streak</div>
+              <div class="stat-value">🧼 ${streak} ${streak === 1 ? "day" : "days"}</div>
+              <div class="stat-sub">Consecutive bet days ≤ 1h</div>
+            </div>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-labels">
+              <span>Bet Budget Used: ${usedPct.toFixed(1)}%</span>
+              <span>Bet Elapsed Marker: ${pacePct.toFixed(1)}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${usedPct}%; background:${isUnder ? "var(--green)" : "var(--red)"};"></div>
+              <div class="pace-marker" style="left:${pacePct}%;" title="Expected 1h/day pace"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHeatmap(player, year, todayStr, currentYear) {
+      const jan1 = `${year}-01-01`;
+      const startDow = new Date(Date.UTC(year, 0, 1)).getUTCDay();
+      const totalDays = isLeapYear(year) ? 366 : 365;
+      const isTheo = player.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase();
+      let cells = "";
+
+      for (let i = 0; i < startDow; i++) {
+        cells += `<div class="hm-cell empty"></div>`;
+      }
+
+      for (let i = 0; i < totalDays; i++) {
+        const dStr = addDaysUTC(jan1, i);
+        const isFuture = year === currentYear && dStr > todayStr;
+        const sec = player.dailySecs[dStr] || 0;
+        let cls = "rest";
+        if (isFuture) cls = "future";
+        else if (sec === 0) cls = "rest";
+        else if (sec <= DAILY_LIMIT_SEC) cls = "under";
+        else if (sec <= DAILY_LIMIT_SEC * 2) cls = "over-mild";
+        else cls = "over-heavy";
+
+        const inBet = isTheo && dStr >= BET_START && dStr < BET_END;
+        const suffix = inBet ? " [Bet active]" : "";
+        const tip = isFuture ? `${dStr}: Upcoming${suffix}` : `${dStr}: ${fmtDuration(sec)}${suffix}`;
+        cells += `<div class="hm-cell ${cls}" title="${esc(tip)}"></div>`;
+      }
+
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>${esc(player.name)}'s ${year} Daily Activity Heatmap</span>
+            <span style="font-size:0.78rem; font-weight:400;">Hover any square for exact time</span>
+          </div>
+          <div class="heatmap-scroll">
+            <div class="heatmap-grid">${cells}</div>
+          </div>
+          <div class="hm-legend">
+            <span><i class="hm-swatch" style="background:#1e293b;"></i> Rest day (0m)</span>
+            <span><i class="hm-swatch" style="background:#22c55e;"></i> ≤ 1h</span>
+            <span><i class="hm-swatch" style="background:#f97316;"></i> 1h–2h</span>
+            <span><i class="hm-swatch" style="background:#ef4444;"></i> > 2h</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWeeklyChart(matches, label) {
+      const weeklyBuckets = {};
+      for (const m of matches) {
+        const [yy, mm, dd] = m.dateStr.split("-").map(Number);
+        const dow = (new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay() + 6) % 7;
+        const weekKey = addDaysUTC(m.dateStr, -dow);
+        if (!weeklyBuckets[weekKey]) weeklyBuckets[weekKey] = { lol: 0, val: 0 };
+        if (m.game === "lol") weeklyBuckets[weekKey].lol += Number(m.duration_sec || 0);
+        else weeklyBuckets[weekKey].val += Number(m.duration_sec || 0);
+      }
+
+      const keys = Object.keys(weeklyBuckets).sort().slice(-12);
+      if (!keys.length) return "";
+      const maxSec = Math.max(3600, ...keys.map(k => weeklyBuckets[k].lol + weeklyBuckets[k].val));
+
+      const cols = keys.map(k => {
+        const b = weeklyBuckets[k];
+        const total = b.lol + b.val;
+        const totalPct = Math.max(4, Math.round((total / maxSec) * 100));
+        const lolPct = total > 0 ? Math.round((b.lol / total) * 100) : 0;
+        const valPct = 100 - lolPct;
+        return `
+          <div class="bar-col" title="Week of ${k}: ${fmtDuration(total)} (LoL ${fmtDuration(b.lol)} / Val ${fmtDuration(b.val)})">
+            <div class="bar-val-lbl">${(total / 3600).toFixed(1)}h</div>
+            <div class="bar-stack" style="height:${totalPct}%;">
+              <div class="bar-lol" style="height:${lolPct}%;"></div>
+              <div class="bar-val" style="height:${valPct}%;"></div>
+            </div>
+            <div class="bar-lbl">${k.slice(5)}</div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>Weekly Play Time — ${esc(label)} (Last ${keys.length} Weeks)</span>
+            <span style="font-size:0.78rem; font-weight:400;">
+              <span style="color:var(--lol);">■</span> LoL &nbsp;
+              <span style="color:var(--val);">■</span> Valorant
+            </span>
+          </div>
+          <div class="chart-bars">${cols}</div>
+        </div>
+      `;
+    }
+
+    function renderDashboard() {
+      const data = computeYearData(selectedYear);
+      const { year, todayStr, currentYear, daysInYear, daysElapsed, players, yearMatches } = data;
+      const ranksCache = rawHistory.ranks || {};
+
+      if (selectedPlayer !== "ALL" && !players.some(p => p.name === selectedPlayer)) {
+        selectedPlayer = "ALL";
+      }
+
+      const isAll = selectedPlayer === "ALL";
+      const visiblePlayers = isAll ? players : players.filter(p => p.name === selectedPlayer);
+      const visibleNames = new Set(visiblePlayers.map(p => p.name));
+      const visibleMatches = yearMatches.filter(m => visibleNames.has(m.owner));
+
+      document.getElementById("headerSubtitle").textContent =
+        `${year} Season • Day ${daysElapsed} of ${daysInYear} • ${visibleMatches.length} tracked matches`;
+
+      let html = `
+        <div class="player-filter-bar">
+          <label for="playerSelect" class="filter-label">Player:</label>
+          <select id="playerSelect" aria-label="Select Player">
+            <option value="ALL" ${isAll ? "selected" : ""}>All (${players.length})</option>
+            ${players.map(p => `
+              <option value="${esc(p.name)}" ${selectedPlayer === p.name ? "selected" : ""}>
+                ${esc(p.name)}
+              </option>
+            `).join("")}
+          </select>
+        </div>
+      `;
+
+      const theo = visiblePlayers.find(p => p.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase());
+      if (theo) {
+        html += renderBetBanner(theo, todayStr);
+      }
+
+      // Show heatmap for single selected player, or Theo by default
+      const heatmapPlayer = visiblePlayers.length === 1 ? visiblePlayers[0] : theo;
+      if (heatmapPlayer) {
+        html += renderHeatmap(heatmapPlayer, year, todayStr, currentYear);
+      }
+
+      html += `<div class="players-grid">`;
+      for (const p of visiblePlayers) {
+        const totalSec = p.lolSec + p.valSec;
+        const lolPct = totalSec > 0 ? Math.round((p.lolSec / totalSec) * 100) : 0;
+        const valPct = totalSec > 0 ? 100 - lolPct : 0;
+        const lolWrHtml = fmtWrHtml(p.lolRankedWins, p.lolRankedLosses, p.lolRankedResults);
+        const valWrHtml = fmtWrHtml(p.valRankedWins, p.valRankedLosses, p.valRankedResults);
+        const showValWr = p.valGames > 0 || (p.valRankedWins + p.valRankedLosses) > 0;
+        const todayWL = (p.todayWins + p.todayLosses) > 0 ? ` (${p.todayWins}W-${p.todayLosses}L)` : "";
+        const todayText = p.todaySec > 0 ? `${fmtDuration(p.todaySec)}${todayWL}` : "Rest day";
+        const topLol = calcTopPick(p.lolChamps);
+        const topVal = calcTopPick(p.valAgents);
+
+        const accRows = Object.entries(p.accounts)
+          .sort((a, b) => (b[1].lolSec + b[1].valSec) - (a[1].lolSec + a[1].valSec))
+          .map(([accKey, a]) => {
+            const accTotal = a.lolSec + a.valSec;
+            const r = ranksCache[accKey] || {};
+            const badges = [];
+            if (r.lol) badges.push(`<span class="badge badge-blue">LoL: ${esc(r.lol)}</span>`);
+            if (r.valorant) badges.push(`<span class="badge badge-red">Val: ${esc(r.valorant)}</span>`);
+            const hasLol = a.lolGames > 0 || Boolean(r.lol);
+            const hasVal = a.valGames > 0 || Boolean(r.valorant);
+            return `
+              <div class="account-row">
+                <div class="account-top">
+                  <span class="account-name">${esc(accKey)} — ${fmtDuration(accTotal)}</span>
+                  <span class="account-links">${buildLinks(a.riot_name, a.riot_tag, a.opgg_region, hasLol, hasVal)}</span>
+                </div>
+                <div class="account-meta">
+                  ${badges.join("")}
+                  ${hasLol || !hasVal ? `<span>LoL: ${fmtDuration(a.lolSec)} (${fmtGames(a.lolGames)})</span>` : ""}
+                  ${hasVal ? `<span>${hasLol ? "• " : ""}Val: ${fmtDuration(a.valSec)} (${fmtGames(a.valGames)})</span>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+        html += `
+          <div class="card player-card">
+            <div class="player-header">
+              <div>
+                <div class="player-name">${esc(p.name)}</div>
+                <div class="subtitle">${fmtDuration(totalSec)} YTD • ${fmtGames(p.lolGames + p.valGames)}</div>
+              </div>
+            </div>
+            <div class="mini-grid">
+              <div class="mini-stat">
+                <div class="k" style="color:var(--lol);">LoL Ranked WR</div>
+                <div class="v">${lolWrHtml}</div>
+              </div>
+              ${showValWr ? `
+              <div class="mini-stat">
+                <div class="k" style="color:var(--val);">Val Comp WR</div>
+                <div class="v">${valWrHtml}</div>
+              </div>` : ""}
+              <div class="mini-stat">
+                <div class="k">Today / Last 7d</div>
+                <div class="v">${todayText}</div>
+                <div class="k" style="margin-top:2px;">7d: ${fmtDuration(p.weekSec)}</div>
+              </div>
+              ${topLol ? `<div class="mini-stat"><div class="k">Top LoL Champ</div><div class="v" style="font-size:0.86rem;">${topLol}</div></div>` : ""}
+              ${topVal ? `<div class="mini-stat"><div class="k">Top Val Agent</div><div class="v" style="font-size:0.86rem;">${topVal}</div></div>` : ""}
+            </div>
+            <div>
+              <div class="split-bar">
+                <div class="split-lol" style="width:${lolPct}%;"></div>
+                <div class="split-val" style="width:${valPct}%;"></div>
+              </div>
+              <div class="split-labels">
+                <span><strong style="color:var(--lol);">LoL:</strong> ${fmtDuration(p.lolSec)} (${fmtGames(p.lolGames)})</span>
+                <span><strong style="color:var(--val);">Val:</strong> ${fmtDuration(p.valSec)} (${fmtGames(p.valGames)})</span>
+              </div>
+            </div>
+            <div class="accounts-list">${accRows}</div>
+          </div>
+        `;
+      }
+      html += `</div>`;
+
+      const chartLabel = isAll ? "All Players" : visiblePlayers.map(p => p.name).join(", ");
+      html += renderWeeklyChart(visibleMatches, chartLabel);
+
+      html += `
+        <div class="card">
+          <div class="card-title"><span>Recent Matches (${year})</span></div>
+          <div class="filters">
+            <select id="fGame">
+              <option value="all">All Games</option>
+              <option value="lol">League of Legends</option>
+              <option value="valorant">Valorant</option>
+            </select>
+            <select id="fQueue">
+              <option value="all">All Queues</option>
+              <option value="ranked">Ranked Only</option>
+            </select>
+            <input id="fSearch" type="text" placeholder="Filter champ / agent / account..." />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Player</th>
+                  <th>Account</th>
+                  <th>Game</th>
+                  <th>Champ / Agent</th>
+                  <th>KDA</th>
+                  <th>Result</th>
+                  <th>Duration</th>
+                </tr>
+              </thead>
+              <tbody id="matchesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("app").innerHTML = html;
+
+      document.getElementById("playerSelect").addEventListener("change", (e) => {
+        selectedPlayer = e.target.value;
+        renderDashboard();
+      });
+
+      function renderTable() {
+        const fg = document.getElementById("fGame").value;
+        const fq = document.getElementById("fQueue").value;
+        const fs = document.getElementById("fSearch").value.trim().toLowerCase();
+
+        const filtered = visibleMatches.filter(m => {
+          if (fg !== "all" && m.game !== fg) return false;
+          if (fq === "ranked" && m.ranked === false) return false;
+          if (fs) {
+            const hay = `${m.champ || ""} ${m.player || ""} ${m.owner || ""}`.toLowerCase();
+            if (!hay.includes(fs)) return false;
+          }
+          return true;
+        }).slice(0, 100);
+
+        const tbody = document.getElementById("matchesBody");
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No matching games found.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(m => {
+          const gameBadge = m.game === "lol"
+            ? `<span class="game-lol">LoL${m.ranked ? " (Ranked)" : ""}</span>`
+            : `<span class="game-val">Val${m.ranked ? " (Comp)" : ""}</span>`;
+          const res = m.won === true
+            ? `<span class="win-pill">WIN</span>`
+            : m.won === false
+              ? `<span class="loss-pill">LOSS</span>`
+              : `<span style="color:var(--muted);">—</span>`;
+          const kda = m.champ != null ? `${m.kills ?? 0}/${m.deaths ?? 0}/${m.assists ?? 0}` : "—";
+          return `
+            <tr>
+              <td>${esc(dateTimeFmt.format(new Date(m.started_at * 1000)))}</td>
+              <td>${esc(m.owner)}</td>
+              <td>${esc(m.player)}</td>
+              <td>${gameBadge}</td>
+              <td>${esc(m.champ || "—")}</td>
+              <td>${esc(kda)}</td>
+              <td>${res}</td>
+              <td>${fmtDuration(m.duration_sec)}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      ["fGame", "fQueue", "fSearch"].forEach(id => {
+        document.getElementById(id).addEventListener("input", renderTable);
+      });
+      renderTable();
+    }
+
+    async function init() {
+      try {
+        const bust = `?t=${Date.now()}`;
+        const [pResp, hResp] = await Promise.all([
+          fetch(`./players.json${bust}`),
+          fetch(`./history.json${bust}`),
+        ]);
+        if (!pResp.ok || !hResp.ok) {
+          throw new Error(`Failed to load JSON files (players: ${pResp.status}, history: ${hResp.status}).`);
+        }
+        rawPlayers = await pResp.json();
+        rawHistory = await hResp.json();
+
+        const currentYear = Number(toLocalDateStr(Math.floor(Date.now() / 1000)).slice(0, 4));
+        const years = new Set([currentYear]);
+        for (const m of Object.values(rawHistory.matches || {})) {
+          if (m.started_at) years.add(Number(toLocalDateStr(m.started_at).slice(0, 4)));
+        }
+        const sortedYears = [...years].sort((a, b) => b - a);
+        selectedYear = sortedYears[0];
+
+        const sel = document.getElementById("yearSelect");
+        sel.innerHTML = sortedYears.map(y => `<option value="${y}">${y} Season</option>`).join("");
+        sel.value = selectedYear;
+        sel.addEventListener("change", () => {
+          selectedYear = Number(sel.value);
+          renderDashboard();
+        });
+
+        renderDashboard();
+      } catch (err) {
+        const box = document.getElementById("errorBox");
+        box.style.display = "block";
+        box.textContent = `Could not load tracker data: ${err.message}`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
