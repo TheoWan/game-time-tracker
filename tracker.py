@@ -1311,6 +1311,7 @@ def main():
 
     if args.post and DISCORD_WEBHOOK_URL:
         post_embeds = embeds
+        awards_embed = None
         if args.only_player:
             target = args.only_player.strip().lower()
             header = embeds[:1]
@@ -1325,12 +1326,24 @@ def main():
             else:
                 print(f"[Discord] No embed matched --only-player={args.only_player!r}; skipping post.", flush=True)
                 return
+        elif len(embeds) > 1 and "Weekly Awards & Duos" in embeds[-1].get("title", ""):
+            awards_embed = embeds[-1]
+            post_embeds = embeds[:-1]
+
         post_embeds = trim_embeds_for_discord(post_embeds)
         resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": post_embeds}, timeout=15)
         if not resp.ok:
             print(f"[Discord] {resp.status_code} response: {resp.text}", flush=True)
         resp.raise_for_status()
         print(f"Posted {len(post_embeds)} embeds to Discord.", flush=True)
+
+        if awards_embed:
+            time.sleep(1)
+            resp2 = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": [awards_embed]}, timeout=15)
+            if not resp2.ok:
+                print(f"[Discord] {resp2.status_code} awards response: {resp2.text}", flush=True)
+            resp2.raise_for_status()
+            print("Posted Weekly Awards & Duos embed to Discord.", flush=True)
 
 
 if __name__ == "__main__":
