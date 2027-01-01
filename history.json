@@ -55705,24 +55705,44 @@
     },
     "darkstar1149#GABA": {
       "lol": "Bronze IV 35 LP",
-      "valorant": "Diamond 3 (35 RR)"
+      "valorant": "Diamond 3 (35 RR)",
+      "osu": "#571,085 (1,877pp)"
     },
     "SacredStrike#NA1": {
       "lol": "Diamond III 4 LP",
-      "valorant": "Diamond 1 (6 RR)"
+      "valorant": "Diamond 1 (6 RR)",
+      "osu": "#69,017 (5,979pp)"
     },
     "dialgametalclaw#BABY": {
       "valorant": "Diamond 2 (41 RR)"
     },
     "Jeem#NA1": {
       "lol": "Diamond II 75 LP",
-      "valorant": "Ascendant 1 (58 RR)"
+      "valorant": "Ascendant 1 (58 RR)",
+      "osu": "#4,808 (10,960pp)"
     },
     "forbiddentaboo#na1": {
       "lol": "Emerald III 96 LP"
     },
     "kuromi#cutie": {
       "lol": "Emerald I 75 LP"
+    }
+  },
+  "osu_state": {
+    "darkstar1149#GABA": {
+      "play_time": 516647,
+      "play_count": 6203,
+      "osu_id": 4097782
+    },
+    "SacredStrike#NA1": {
+      "play_time": 3089428,
+      "play_count": 59568,
+      "osu_id": 4075937
+    },
+    "Jeem#NA1": {
+      "play_time": 3965564,
+      "play_count": 59413,
+      "osu_id": 6742421
     }
   }
 }
