@@ -838,7 +838,6 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         key=lambda x: (-x["games"], -x["win_rate"], x["pair"]),
     )[:10]
     
-    summary["duos"] = top_duos
     ranked_players = sorted(stats.values(), key=lambda x: x["lol_sec"] + x["val_sec"] + x["osu_sec"], reverse=True)
     ranks_cache = history.get("ranks", {})
 
@@ -1017,6 +1016,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         "year": year,
         "dashboard_url": DASHBOARD_URL,
         "players": summary_players,
+        "duos": top_duos,
         "leaderboard": [
             {
                 "name": s["name"],
