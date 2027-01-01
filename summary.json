@@ -1,8 +1,62 @@
 {
-  "updated_at": "2027-01-01 02:24 AM CST",
+  "updated_at": "2027-01-01 08:06 AM CST",
   "year": 2027,
   "dashboard_url": "https://theowan.github.io/game-time-tracker/",
   "players": {
+    "alan": {
+      "name": "Alan",
+      "ytd": "3h 14m",
+      "ytd_sec": 11691,
+      "today": "3h 14m (3W-3L)",
+      "week": "28h 07m",
+      "lol_time": "2h 49m (6 games)",
+      "lol_ranked_time": "2h 49m (6 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 24m",
+      "lol_wr": "50.0% (3W - 3L) \u2022 \ud83d\udd25 3W",
+      "val_wr": "N/A",
+      "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
+      "last_match": {
+        "game": "osu",
+        "champ": "10 plays",
+        "won": null,
+        "ranked": false,
+        "duration_sec": 1497,
+        "started_at": 1798812289,
+        "kda": "0/0/0"
+      }
+    },
+    "jim": {
+      "name": "Jim",
+      "ytd": "1h 56m",
+      "ytd_sec": 7005,
+      "today": "1h 56m",
+      "week": "4h 36m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "1h 56m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
+      "last_match": {
+        "game": "osu",
+        "champ": "89 plays",
+        "won": null,
+        "ranked": false,
+        "duration_sec": 7005,
+        "started_at": 1798812296,
+        "kda": "0/0/0"
+      }
+    },
     "theo": {
       "name": "Theo",
       "ytd": "0h 00m",
@@ -17,7 +71,9 @@
       "osu_time": "0h 00m",
       "lol_wr": "N/A",
       "val_wr": "N/A",
-      "bet": "Starts Sep 25, 2027 (in 267 days) \u2022 \u00b1$2,000",
+      "bet": "Starts Sep 25, 2027 (in 267 days) \u2022 Strict 1h/day (no stacking)",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": {
         "game": "valorant",
         "champ": "Unknown",
@@ -43,6 +99,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": {
         "game": "lol",
         "champ": "Unknown",
@@ -68,6 +126,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": {
         "game": "valorant",
         "champ": "Clove",
@@ -93,6 +153,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": {
         "game": "valorant",
         "champ": "Fade",
@@ -101,56 +163,6 @@
         "duration_sec": 2058,
         "started_at": 1798707718,
         "kda": "14/15/13"
-      }
-    },
-    "alan": {
-      "name": "Alan",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
-      "today": "0h 00m (Rest day)",
-      "week": "24h 52m",
-      "lol_time": "0h 00m (0 games)",
-      "lol_ranked_time": "0h 00m (0 games)",
-      "lol_unranked_time": "0h 00m (0 games)",
-      "lol_aram_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
-      "osu_time": "0h 00m",
-      "lol_wr": "N/A",
-      "val_wr": "N/A",
-      "bet": "",
-      "last_match": {
-        "game": "lol",
-        "champ": "Nautilus",
-        "won": false,
-        "ranked": true,
-        "duration_sec": 2031,
-        "started_at": 1798725152,
-        "kda": "5/9/11"
-      }
-    },
-    "jim": {
-      "name": "Jim",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
-      "today": "0h 00m (Rest day)",
-      "week": "3h 09m",
-      "lol_time": "0h 00m (0 games)",
-      "lol_ranked_time": "0h 00m (0 games)",
-      "lol_unranked_time": "0h 00m (0 games)",
-      "lol_aram_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
-      "osu_time": "0h 00m",
-      "lol_wr": "N/A",
-      "val_wr": "N/A",
-      "bet": "",
-      "last_match": {
-        "game": "valorant",
-        "champ": "Sova",
-        "won": true,
-        "ranked": true,
-        "duration_sec": 1996,
-        "started_at": 1798414143,
-        "kda": "26/15/12"
       }
     },
     "kevin": {
@@ -168,6 +180,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     },
     "mikla": {
@@ -185,6 +199,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     },
     "thien": {
@@ -202,6 +218,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     },
     "aaron": {
@@ -219,6 +237,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     },
     "zach": {
@@ -236,6 +256,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     },
     "uyen": {
@@ -253,6 +275,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     },
     "minty": {
@@ -270,6 +294,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     },
     "pwee": {
@@ -287,6 +313,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     },
     "unspoken": {
@@ -304,6 +332,8 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     },
     "holo": {
@@ -321,10 +351,23 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
       "last_match": null
     }
   },
+  "duos": [],
   "leaderboard": [
+    {
+      "name": "Alan",
+      "ytd": "3h 14m",
+      "week": "28h 07m"
+    },
+    {
+      "name": "Jim",
+      "ytd": "1h 56m",
+      "week": "4h 36m"
+    },
     {
       "name": "Theo",
       "ytd": "0h 00m",
@@ -344,16 +387,6 @@
       "name": "Wes",
       "ytd": "0h 00m",
       "week": "10h 07m"
-    },
-    {
-      "name": "Alan",
-      "ytd": "0h 00m",
-      "week": "24h 52m"
-    },
-    {
-      "name": "Jim",
-      "ytd": "0h 00m",
-      "week": "3h 09m"
     },
     {
       "name": "Kevin",

@@ -55693,6 +55693,108 @@
       "kills": 9,
       "deaths": 14,
       "assists": 3
+    },
+    "SacredStrike#NA1:lol:NA1_5709642471": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798802168,
+      "duration_sec": 2113,
+      "queue_id": 420,
+      "ranked": true,
+      "won": true,
+      "champ": "Nautilus",
+      "kills": 3,
+      "deaths": 9,
+      "assists": 28
+    },
+    "SacredStrike#NA1:lol:NA1_5709631641": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798800693,
+      "duration_sec": 918,
+      "queue_id": 420,
+      "ranked": true,
+      "won": true,
+      "champ": "Rell",
+      "kills": 0,
+      "deaths": 1,
+      "assists": 13
+    },
+    "SacredStrike#NA1:lol:NA1_5709636880": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798798371,
+      "duration_sec": 1994,
+      "queue_id": 420,
+      "ranked": true,
+      "won": true,
+      "champ": "Nautilus",
+      "kills": 2,
+      "deaths": 9,
+      "assists": 12
+    },
+    "SacredStrike#NA1:lol:NA1_5709618245": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798795588,
+      "duration_sec": 2547,
+      "queue_id": 420,
+      "ranked": true,
+      "won": false,
+      "champ": "Blitzcrank",
+      "kills": 2,
+      "deaths": 11,
+      "assists": 16
+    },
+    "SacredStrike#NA1:lol:NA1_5709604560": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798793805,
+      "duration_sec": 1540,
+      "queue_id": 420,
+      "ranked": true,
+      "won": false,
+      "champ": "Nautilus",
+      "kills": 2,
+      "deaths": 9,
+      "assists": 4
+    },
+    "SacredStrike#NA1:lol:NA1_5709600231": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798792507,
+      "duration_sec": 1082,
+      "queue_id": 420,
+      "ranked": true,
+      "won": false,
+      "champ": "Aurora",
+      "kills": 2,
+      "deaths": 2,
+      "assists": 0
+    },
+    "SacredStrike#NA1:osu:1798812289": {
+      "player": "SacredStrike#NA1",
+      "game": "osu",
+      "started_at": 1798812289,
+      "duration_sec": 1497,
+      "ranked": false,
+      "won": null,
+      "champ": "10 plays",
+      "kills": 0,
+      "deaths": 0,
+      "assists": 0
+    },
+    "Jeem#NA1:osu:1798812296": {
+      "player": "Jeem#NA1",
+      "game": "osu",
+      "started_at": 1798812296,
+      "duration_sec": 7005,
+      "ranked": false,
+      "won": null,
+      "champ": "89 plays",
+      "kills": 0,
+      "deaths": 0,
+      "assists": 0
     }
   },
   "ranks": {
@@ -55720,9 +55822,9 @@
       "osu": "#571,085 (1,877pp)"
     },
     "SacredStrike#NA1": {
-      "lol": "Diamond III 4 LP",
+      "lol": "Diamond III 8 LP",
       "valorant": "Diamond 1 (6 RR)",
-      "osu": "#69,017 (5,979pp)"
+      "osu": "#69,018 (5,979pp)"
     },
     "dialgametalclaw#BABY": {
       "valorant": "Diamond 2 (41 RR)"
@@ -55730,7 +55832,7 @@
     "Jeem#NA1": {
       "lol": "Diamond II 75 LP",
       "valorant": "Ascendant 1 (58 RR)",
-      "osu": "#4,808 (10,960pp)"
+      "osu": "#4,807 (10,961pp)"
     },
     "forbiddentaboo#na1": {
       "lol": "Emerald III 96 LP"
@@ -55776,13 +55878,13 @@
       "osu_id": 4097782
     },
     "SacredStrike#NA1": {
-      "play_time": 3089428,
-      "play_count": 59568,
+      "play_time": 3090925,
+      "play_count": 59578,
       "osu_id": 4075937
     },
     "Jeem#NA1": {
-      "play_time": 3965564,
-      "play_count": 59413,
+      "play_time": 3972569,
+      "play_count": 59502,
       "osu_id": 6742421
     }
   }
