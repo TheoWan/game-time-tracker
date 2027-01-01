@@ -58,17 +58,23 @@
 
     .player-filter-bar {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 16px;
       margin-bottom: 20px;
+    }
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
     .filter-label {
       font-size: 0.9rem;
       color: var(--muted);
       font-weight: 600;
     }
-    #playerSelect {
-      min-width: 180px;
+    #playerSelect, #gameSelect {
+      min-width: 170px;
       cursor: pointer;
     }
 
@@ -350,6 +356,7 @@
     let rawHistory = { puuids: {}, matches: {}, ranks: {} };
     let selectedYear = null;
     let selectedPlayer = "ALL"; // Default = "All"
+    let selectedGame = "ALL";   // Default = "All Games"
 
     const dateFmt = new Intl.DateTimeFormat("en-CA", {
       timeZone: LOCAL_TZ,
@@ -453,7 +460,7 @@
       return `${esc(name)} (${d.games}g${wr ? " • " + wr : ""} • ${kda})`;
     }
 
-    function computeYearData(year) {
+    function computeYearData(year, gameFilter) {
       const nowSec = Math.floor(Date.now() / 1000);
       const todayStr = toLocalDateStr(nowSec);
       const currentYear = Number(todayStr.slice(0, 4));
@@ -502,13 +509,15 @@
         const a = s.accounts[m.player];
         const dStr = toLocalDateStr(m.started_at);
         const dur = Number(m.duration_sec || 0);
-        // Fallback: legacy 2026 matches without "ranked" key count toward WR
         const isRanked = m.ranked !== false;
 
+        // Always track combined playtime for the 1h/day bet regardless of game filter
         if (dStr >= BET_START && dStr < BET_END) {
           s.betSec += dur;
           s.betDailySecs[dStr] = (s.betDailySecs[dStr] || 0) + dur;
         }
+
+        if (gameFilter !== "ALL" && m.game !== gameFilter) continue;
 
         const mYear = Number(dStr.slice(0, 4));
         if (mYear !== year) continue;
@@ -679,7 +688,7 @@
       `;
     }
 
-    function renderHeatmap(player, year, todayStr, currentYear) {
+    function renderHeatmap(player, year, todayStr, currentYear, gameLabel) {
       const jan1 = `${year}-01-01`;
       const startDow = new Date(Date.UTC(year, 0, 1)).getUTCDay();
       const totalDays = isLeapYear(year) ? 366 : 365;
@@ -710,7 +719,7 @@
       return `
         <div class="card">
           <div class="card-title">
-            <span>${esc(player.name)}'s ${year} Daily Activity Heatmap</span>
+            <span>${esc(player.name)}'s ${year} Daily Activity Heatmap${gameLabel ? ` (${gameLabel})` : ""}</span>
             <span style="font-size:0.78rem; font-weight:400;">Hover any square for exact time</span>
           </div>
           <div class="heatmap-scroll">
@@ -774,7 +783,7 @@
     }
 
     function renderDashboard() {
-      const data = computeYearData(selectedYear);
+      const data = computeYearData(selectedYear, selectedGame);
       const { year, todayStr, currentYear, daysInYear, daysElapsed, players, yearMatches } = data;
       const ranksCache = rawHistory.ranks || {};
 
@@ -782,131 +791,148 @@
         selectedPlayer = "ALL";
       }
 
-      const isAll = selectedPlayer === "ALL";
-      const visiblePlayers = isAll ? players : players.filter(p => p.name === selectedPlayer);
+      const isAllPlayers = selectedPlayer === "ALL";
+      const gameLabel = selectedGame === "lol" ? "League of Legends" : selectedGame === "valorant" ? "Valorant" : "";
+
+      let visiblePlayers = isAllPlayers ? players : players.filter(p => p.name === selectedPlayer);
+      if (isAllPlayers && selectedGame !== "ALL") {
+        visiblePlayers = visiblePlayers.filter(p => (p.lolGames + p.valGames) > 0);
+      }
+
       const visibleNames = new Set(visiblePlayers.map(p => p.name));
       const visibleMatches = yearMatches.filter(m => visibleNames.has(m.owner));
 
       document.getElementById("headerSubtitle").textContent =
-        `${year} Season • Day ${daysElapsed} of ${daysInYear} • ${visibleMatches.length} tracked matches`;
+        `${year} Season${gameLabel ? ` • ${gameLabel}` : ""} • Day ${daysElapsed} of ${daysInYear} • ${visibleMatches.length} tracked matches`;
 
       let html = `
         <div class="player-filter-bar">
-          <label for="playerSelect" class="filter-label">Player:</label>
-          <select id="playerSelect" aria-label="Select Player">
-            <option value="ALL" ${isAll ? "selected" : ""}>All (${players.length})</option>
-            ${players.map(p => `
-              <option value="${esc(p.name)}" ${selectedPlayer === p.name ? "selected" : ""}>
-                ${esc(p.name)}
-              </option>
-            `).join("")}
-          </select>
+          <div class="filter-group">
+            <label for="playerSelect" class="filter-label">Player:</label>
+            <select id="playerSelect" aria-label="Select Player">
+              <option value="ALL" ${isAllPlayers ? "selected" : ""}>All (${players.length})</option>
+              ${players.map(p => `
+                <option value="${esc(p.name)}" ${selectedPlayer === p.name ? "selected" : ""}>
+                  ${esc(p.name)}
+                </option>
+              `).join("")}
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="gameSelect" class="filter-label">Game:</label>
+            <select id="gameSelect" aria-label="Select Game">
+              <option value="ALL" ${selectedGame === "ALL" ? "selected" : ""}>All Games</option>
+              <option value="lol" ${selectedGame === "lol" ? "selected" : ""}>League of Legends</option>
+              <option value="valorant" ${selectedGame === "valorant" ? "selected" : ""}>Valorant</option>
+            </select>
+          </div>
         </div>
       `;
 
-      const theo = visiblePlayers.find(p => p.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase());
-      if (theo) {
+      const theo = players.find(p => p.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase());
+      if (theo && (isAllPlayers || selectedPlayer.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase())) {
         html += renderBetBanner(theo, todayStr);
       }
 
-      // Show heatmap for single selected player, or Theo by default
-      const heatmapPlayer = visiblePlayers.length === 1 ? visiblePlayers[0] : theo;
+      const heatmapPlayer = visiblePlayers.length === 1 ? visiblePlayers[0] : (visiblePlayers.find(p => p.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase()) || visiblePlayers[0]);
       if (heatmapPlayer) {
-        html += renderHeatmap(heatmapPlayer, year, todayStr, currentYear);
+        html += renderHeatmap(heatmapPlayer, year, todayStr, currentYear, gameLabel);
       }
 
-      html += `<div class="players-grid">`;
-      for (const p of visiblePlayers) {
-        const totalSec = p.lolSec + p.valSec;
-        const lolPct = totalSec > 0 ? Math.round((p.lolSec / totalSec) * 100) : 0;
-        const valPct = totalSec > 0 ? 100 - lolPct : 0;
-        const lolWrHtml = fmtWrHtml(p.lolRankedWins, p.lolRankedLosses, p.lolRankedResults);
-        const valWrHtml = fmtWrHtml(p.valRankedWins, p.valRankedLosses, p.valRankedResults);
-        const showValWr = p.valGames > 0 || (p.valRankedWins + p.valRankedLosses) > 0;
-        const todayWL = (p.todayWins + p.todayLosses) > 0 ? ` (${p.todayWins}W-${p.todayLosses}L)` : "";
-        const todayText = p.todaySec > 0 ? `${fmtDuration(p.todaySec)}${todayWL}` : "Rest day";
-        const topLol = calcTopPick(p.lolChamps);
-        const topVal = calcTopPick(p.valAgents);
+      if (!visiblePlayers.length) {
+        html += `<div class="card empty-state">No matches found for this filter.</div>`;
+      } else {
+        html += `<div class="players-grid">`;
+        for (const p of visiblePlayers) {
+          const totalSec = p.lolSec + p.valSec;
+          const lolPct = totalSec > 0 ? Math.round((p.lolSec / totalSec) * 100) : 0;
+          const valPct = totalSec > 0 ? 100 - lolPct : 0;
+          const lolWrHtml = fmtWrHtml(p.lolRankedWins, p.lolRankedLosses, p.lolRankedResults);
+          const valWrHtml = fmtWrHtml(p.valRankedWins, p.valRankedLosses, p.valRankedResults);
+          const showLolWr = selectedGame !== "valorant";
+          const showValWr = selectedGame !== "lol" && (p.valGames > 0 || (p.valRankedWins + p.valRankedLosses) > 0 || selectedGame === "valorant");
+          const todayWL = (p.todayWins + p.todayLosses) > 0 ? ` (${p.todayWins}W-${p.todayLosses}L)` : "";
+          const todayText = p.todaySec > 0 ? `${fmtDuration(p.todaySec)}${todayWL}` : "Rest day";
+          const topLol = selectedGame !== "valorant" ? calcTopPick(p.lolChamps) : null;
+          const topVal = selectedGame !== "lol" ? calcTopPick(p.valAgents) : null;
 
-        const accRows = Object.entries(p.accounts)
-          .sort((a, b) => (b[1].lolSec + b[1].valSec) - (a[1].lolSec + a[1].valSec))
-          .map(([accKey, a]) => {
-            const accTotal = a.lolSec + a.valSec;
-            const r = ranksCache[accKey] || {};
-            const badges = [];
-            if (r.lol) badges.push(`<span class="badge badge-blue">LoL: ${esc(r.lol)}</span>`);
-            if (r.valorant) badges.push(`<span class="badge badge-red">Val: ${esc(r.valorant)}</span>`);
-            const hasLol = a.lolGames > 0 || Boolean(r.lol);
-            const hasVal = a.valGames > 0 || Boolean(r.valorant);
-            return `
-              <div class="account-row">
-                <div class="account-top">
-                  <span class="account-name">${esc(accKey)} — ${fmtDuration(accTotal)}</span>
-                  <span class="account-links">${buildLinks(a.riot_name, a.riot_tag, a.opgg_region, hasLol, hasVal)}</span>
+          const accRows = Object.entries(p.accounts)
+            .sort((a, b) => (b[1].lolSec + b[1].valSec) - (a[1].lolSec + a[1].valSec))
+            .map(([accKey, a]) => {
+              const accTotal = a.lolSec + a.valSec;
+              const r = ranksCache[accKey] || {};
+              const badges = [];
+              if (r.lol && selectedGame !== "valorant") badges.push(`<span class="badge badge-blue">LoL: ${esc(r.lol)}</span>`);
+              if (r.valorant && selectedGame !== "lol") badges.push(`<span class="badge badge-red">Val: ${esc(r.valorant)}</span>`);
+              const hasLol = selectedGame !== "valorant" && (a.lolGames > 0 || Boolean(r.lol));
+              const hasVal = selectedGame !== "lol" && (a.valGames > 0 || Boolean(r.valorant));
+              return `
+                <div class="account-row">
+                  <div class="account-top">
+                    <span class="account-name">${esc(accKey)} — ${fmtDuration(accTotal)}</span>
+                    <span class="account-links">${buildLinks(a.riot_name, a.riot_tag, a.opgg_region, hasLol, hasVal)}</span>
+                  </div>
+                  <div class="account-meta">
+                    ${badges.join("")}
+                    ${hasLol || (!hasVal && selectedGame !== "valorant") ? `<span>LoL: ${fmtDuration(a.lolSec)} (${fmtGames(a.lolGames)})</span>` : ""}
+                    ${hasVal || selectedGame === "valorant" ? `<span>${hasLol ? "• " : ""}Val: ${fmtDuration(a.valSec)} (${fmtGames(a.valGames)})</span>` : ""}
+                  </div>
                 </div>
-                <div class="account-meta">
-                  ${badges.join("")}
-                  ${hasLol || !hasVal ? `<span>LoL: ${fmtDuration(a.lolSec)} (${fmtGames(a.lolGames)})</span>` : ""}
-                  ${hasVal ? `<span>${hasLol ? "• " : ""}Val: ${fmtDuration(a.valSec)} (${fmtGames(a.valGames)})</span>` : ""}
+              `;
+            }).join("");
+
+          html += `
+            <div class="card player-card">
+              <div class="player-header">
+                <div>
+                  <div class="player-name">${esc(p.name)}</div>
+                  <div class="subtitle">${fmtDuration(totalSec)} YTD • ${fmtGames(p.lolGames + p.valGames)}</div>
                 </div>
               </div>
-            `;
-          }).join("");
-
-        html += `
-          <div class="card player-card">
-            <div class="player-header">
+              <div class="mini-grid">
+                ${showLolWr ? `
+                <div class="mini-stat">
+                  <div class="k" style="color:var(--lol);">LoL Ranked WR</div>
+                  <div class="v">${lolWrHtml}</div>
+                </div>` : ""}
+                ${showValWr ? `
+                <div class="mini-stat">
+                  <div class="k" style="color:var(--val);">Val Comp WR</div>
+                  <div class="v">${valWrHtml}</div>
+                </div>` : ""}
+                <div class="mini-stat">
+                  <div class="k">Today / Last 7d</div>
+                  <div class="v">${todayText}</div>
+                  <div class="k" style="margin-top:2px;">7d: ${fmtDuration(p.weekSec)}</div>
+                </div>
+                ${topLol ? `<div class="mini-stat"><div class="k">Top LoL Champ</div><div class="v" style="font-size:0.86rem;">${topLol}</div></div>` : ""}
+                ${topVal ? `<div class="mini-stat"><div class="k">Top Val Agent</div><div class="v" style="font-size:0.86rem;">${topVal}</div></div>` : ""}
+              </div>
               <div>
-                <div class="player-name">${esc(p.name)}</div>
-                <div class="subtitle">${fmtDuration(totalSec)} YTD • ${fmtGames(p.lolGames + p.valGames)}</div>
+                <div class="split-bar">
+                  <div class="split-lol" style="width:${lolPct}%;"></div>
+                  <div class="split-val" style="width:${valPct}%;"></div>
+                </div>
+                <div class="split-labels">
+                  ${selectedGame !== "valorant" ? `<span><strong style="color:var(--lol);">LoL:</strong> ${fmtDuration(p.lolSec)} (${fmtGames(p.lolGames)})</span>` : ""}
+                  ${selectedGame !== "lol" ? `<span><strong style="color:var(--val);">Val:</strong> ${fmtDuration(p.valSec)} (${fmtGames(p.valGames)})</span>` : ""}
+                </div>
               </div>
+              <div class="accounts-list">${accRows}</div>
             </div>
-            <div class="mini-grid">
-              <div class="mini-stat">
-                <div class="k" style="color:var(--lol);">LoL Ranked WR</div>
-                <div class="v">${lolWrHtml}</div>
-              </div>
-              ${showValWr ? `
-              <div class="mini-stat">
-                <div class="k" style="color:var(--val);">Val Comp WR</div>
-                <div class="v">${valWrHtml}</div>
-              </div>` : ""}
-              <div class="mini-stat">
-                <div class="k">Today / Last 7d</div>
-                <div class="v">${todayText}</div>
-                <div class="k" style="margin-top:2px;">7d: ${fmtDuration(p.weekSec)}</div>
-              </div>
-              ${topLol ? `<div class="mini-stat"><div class="k">Top LoL Champ</div><div class="v" style="font-size:0.86rem;">${topLol}</div></div>` : ""}
-              ${topVal ? `<div class="mini-stat"><div class="k">Top Val Agent</div><div class="v" style="font-size:0.86rem;">${topVal}</div></div>` : ""}
-            </div>
-            <div>
-              <div class="split-bar">
-                <div class="split-lol" style="width:${lolPct}%;"></div>
-                <div class="split-val" style="width:${valPct}%;"></div>
-              </div>
-              <div class="split-labels">
-                <span><strong style="color:var(--lol);">LoL:</strong> ${fmtDuration(p.lolSec)} (${fmtGames(p.lolGames)})</span>
-                <span><strong style="color:var(--val);">Val:</strong> ${fmtDuration(p.valSec)} (${fmtGames(p.valGames)})</span>
-              </div>
-            </div>
-            <div class="accounts-list">${accRows}</div>
-          </div>
-        `;
+          `;
+        }
+        html += `</div>`;
       }
-      html += `</div>`;
 
-      const chartLabel = isAll ? "All Players" : visiblePlayers.map(p => p.name).join(", ");
+      const playerLabel = isAllPlayers ? "All Players" : visiblePlayers.map(p => p.name).join(", ");
+      const chartLabel = gameLabel ? `${playerLabel} • ${gameLabel}` : playerLabel;
       html += renderWeeklyChart(visibleMatches, chartLabel);
 
       html += `
         <div class="card">
-          <div class="card-title"><span>Recent Matches (${year})</span></div>
+          <div class="card-title"><span>Recent Matches (${year}${gameLabel ? ` • ${gameLabel}` : ""})</span></div>
           <div class="filters">
-            <select id="fGame">
-              <option value="all">All Games</option>
-              <option value="lol">League of Legends</option>
-              <option value="valorant">Valorant</option>
-            </select>
             <select id="fQueue">
               <option value="all">All Queues</option>
               <option value="ranked">Ranked Only</option>
@@ -940,13 +966,16 @@
         renderDashboard();
       });
 
+      document.getElementById("gameSelect").addEventListener("change", (e) => {
+        selectedGame = e.target.value;
+        renderDashboard();
+      });
+
       function renderTable() {
-        const fg = document.getElementById("fGame").value;
         const fq = document.getElementById("fQueue").value;
         const fs = document.getElementById("fSearch").value.trim().toLowerCase();
 
         const filtered = visibleMatches.filter(m => {
-          if (fg !== "all" && m.game !== fg) return false;
           if (fq === "ranked" && m.ranked === false) return false;
           if (fs) {
             const hay = `${m.champ || ""} ${m.player || ""} ${m.owner || ""}`.toLowerCase();
@@ -986,7 +1015,7 @@
         }).join("");
       }
 
-      ["fGame", "fQueue", "fSearch"].forEach(id => {
+      ["fQueue", "fSearch"].forEach(id => {
         document.getElementById(id).addEventListener("input", renderTable);
       });
       renderTable();
