@@ -12596,5 +12596,21 @@
       "duration_sec": 1582,
       "won": false
     }
+  },
+  "ranks": {
+    "China#Wan": {
+      "lol": "Master 0 LP",
+      "valorant": "Ascendant 1 (78 RR)"
+    },
+    "\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU": {
+      "lol": "Bronze I 55 LP",
+      "valorant": "Platinum 3 (9 RR)"
+    },
+    "KenGG#Hope": {
+      "lol": "Master 30 LP"
+    },
+    "Ouro Kronii#xHope": {
+      "lol": "Emerald IV 1 LP"
+    }
   }
 }
