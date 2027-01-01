@@ -1,18 +1,40 @@
 {
-  "updated_at": "2027-01-01 12:32 AM CST",
-  "year": 2027,
+  "updated_at": "2027-01-01 12:43 AM CST",
+  "year": 2026,
   "dashboard_url": "https://theowan.github.io/game-time-tracker/",
   "players": {
+    "alan": {
+      "name": "Alan",
+      "ytd": "460h 25m",
+      "ytd_sec": 1657521,
+      "today": "0h 00m (Rest day)",
+      "week": "24h 52m",
+      "lol_time": "456h 16m (939 games)",
+      "val_time": "4h 08m (10 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "49.8% (423W - 426L) \u2022 \u2744\ufe0f 2L",
+      "val_wr": "37.5% (3W - 5L)",
+      "bet": "",
+      "last_match": {
+        "game": "lol",
+        "champ": "Nautilus",
+        "won": false,
+        "ranked": true,
+        "duration_sec": 2031,
+        "started_at": 1798725152,
+        "kda": "5/9/11"
+      }
+    },
     "theo": {
       "name": "Theo",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
+      "ytd": "445h 33m",
+      "ytd_sec": 1604023,
       "today": "0h 00m (Rest day)",
       "week": "8h 14m",
-      "lol_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
+      "lol_time": "437h 59m (940 games)",
+      "val_time": "7h 33m (20 games)",
       "osu_time": "0h 00m",
-      "lol_wr": "N/A",
+      "lol_wr": "52.3% (476W - 434L) \u2022 \ud83d\udd25 3W",
       "val_wr": "N/A",
       "bet": "Starts Sep 25, 2027 (in 267 days) \u2022 \u00b1$2,000",
       "last_match": {
@@ -27,14 +49,14 @@
     },
     "kenji": {
       "name": "Kenji",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
+      "ytd": "407h 54m",
+      "ytd_sec": 1468446,
       "today": "0h 00m (Rest day)",
       "week": "52h 25m",
-      "lol_time": "0h 00m (0 games)",
+      "lol_time": "407h 54m (850 games)",
       "val_time": "0h 00m (0 games)",
       "osu_time": "0h 00m",
-      "lol_wr": "N/A",
+      "lol_wr": "51.1% (419W - 401L)",
       "val_wr": "N/A",
       "bet": "",
       "last_match": {
@@ -47,17 +69,39 @@
         "kda": "0/0/0"
       }
     },
+    "jim": {
+      "name": "Jim",
+      "ytd": "279h 17m",
+      "ytd_sec": 1005460,
+      "today": "0h 00m (Rest day)",
+      "week": "3h 09m",
+      "lol_time": "237h 06m (472 games)",
+      "val_time": "42h 11m (83 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "56.4% (184W - 142L) \u2022 \ud83d\udd25 2W",
+      "val_wr": "54.9% (39W - 32L) \u2022 \ud83d\udd25 2W",
+      "bet": "",
+      "last_match": {
+        "game": "valorant",
+        "champ": "Sova",
+        "won": true,
+        "ranked": true,
+        "duration_sec": 1996,
+        "started_at": 1798414143,
+        "kda": "26/15/12"
+      }
+    },
     "ryan": {
       "name": "Ryan",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
+      "ytd": "161h 24m",
+      "ytd_sec": 581061,
       "today": "0h 00m (Rest day)",
       "week": "0h 00m",
-      "lol_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
+      "lol_time": "159h 32m (325 games)",
+      "val_time": "1h 52m (10 games)",
       "osu_time": "0h 00m",
-      "lol_wr": "N/A",
-      "val_wr": "N/A",
+      "lol_wr": "55.4% (165W - 133L) \u2022 \u2744\ufe0f 2L",
+      "val_wr": "66.7% (2W - 1L) \u2022 \ud83d\udd25 2W",
       "bet": "",
       "last_match": {
         "game": "valorant",
@@ -71,15 +115,15 @@
     },
     "wes": {
       "name": "Wes",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
+      "ytd": "123h 56m",
+      "ytd_sec": 446186,
       "today": "0h 00m (Rest day)",
-      "week": "6h 27m",
-      "lol_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
+      "week": "6h 50m",
+      "lol_time": "63h 14m (144 games)",
+      "val_time": "60h 41m (144 games)",
       "osu_time": "0h 00m",
-      "lol_wr": "N/A",
-      "val_wr": "N/A",
+      "lol_wr": "50.0% (4W - 4L) \u2022 \u2744\ufe0f 2L",
+      "val_wr": "54.6% (53W - 44L) \u2022 \u2744\ufe0f 3L",
       "bet": "",
       "last_match": {
         "game": "valorant",
@@ -90,82 +134,38 @@
         "started_at": 1798707718,
         "kda": "14/15/13"
       }
-    },
-    "alan": {
-      "name": "Alan",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
-      "today": "0h 00m (Rest day)",
-      "week": "24h 52m",
-      "lol_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
-      "osu_time": "0h 00m",
-      "lol_wr": "N/A",
-      "val_wr": "N/A",
-      "bet": "",
-      "last_match": {
-        "game": "lol",
-        "champ": "Nautilus",
-        "won": false,
-        "ranked": true,
-        "duration_sec": 2031,
-        "started_at": 1798725152,
-        "kda": "5/9/11"
-      }
-    },
-    "jim": {
-      "name": "Jim",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
-      "today": "0h 00m (Rest day)",
-      "week": "0h 54m",
-      "lol_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
-      "osu_time": "0h 00m",
-      "lol_wr": "N/A",
-      "val_wr": "N/A",
-      "bet": "",
-      "last_match": {
-        "game": "lol",
-        "champ": "Sion",
-        "won": true,
-        "ranked": true,
-        "duration_sec": 1623,
-        "started_at": 1798244037,
-        "kda": "9/3/19"
-      }
     }
   },
   "leaderboard": [
     {
+      "name": "Alan",
+      "ytd": "460h 25m",
+      "week": "24h 52m"
+    },
+    {
       "name": "Theo",
-      "ytd": "0h 00m",
+      "ytd": "445h 33m",
       "week": "8h 14m"
     },
     {
       "name": "Kenji",
-      "ytd": "0h 00m",
+      "ytd": "407h 54m",
       "week": "52h 25m"
     },
     {
+      "name": "Jim",
+      "ytd": "279h 17m",
+      "week": "3h 09m"
+    },
+    {
       "name": "Ryan",
-      "ytd": "0h 00m",
+      "ytd": "161h 24m",
       "week": "0h 00m"
     },
     {
       "name": "Wes",
-      "ytd": "0h 00m",
-      "week": "6h 27m"
-    },
-    {
-      "name": "Alan",
-      "ytd": "0h 00m",
-      "week": "24h 52m"
-    },
-    {
-      "name": "Jim",
-      "ytd": "0h 00m",
-      "week": "0h 54m"
+      "ytd": "123h 56m",
+      "week": "6h 50m"
     }
   ]
 }
