@@ -88,5 +88,14 @@
     "lol_platform": "na1",
     "val_region": "na",
     "opgg_region": "na"
+  },
+  {
+    "display_name": "Jim",
+    "riot_name": "kuromi",
+    "riot_tag": "cutie",
+    "lol_routing": "americas",
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
   }
 ]
