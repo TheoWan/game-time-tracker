@@ -824,7 +824,21 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
                 if owners_map[names[i]] and owners_map[names[j]]:
                     duo_stats[pair]["wins"] += 1
 
-    top_duos = sorted(duo_stats.items(), key=lambda kv: kv[1]["games"], reverse=True)[:5]
+    top_duos = sorted(
+        (
+            {
+                "pair": pair,
+                "games": d["games"],
+                "wins": d["wins"],
+                "win_rate": round((d["wins"] / d["games"]) * 100, 1) if d["games"] else 0.0,
+            }
+            for pair, d in duo_stats.items()
+            if d["games"] > 0
+        ),
+        key=lambda x: (-x["games"], -x["win_rate"], x["pair"]),
+    )[:10]
+    
+    summary["duos"] = top_duos
     ranked_players = sorted(stats.values(), key=lambda x: x["lol_sec"] + x["val_sec"] + x["osu_sec"], reverse=True)
     ranks_cache = history.get("ranks", {})
 
