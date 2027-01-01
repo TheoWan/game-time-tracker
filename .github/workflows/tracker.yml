@@ -8,6 +8,10 @@ on:
     paths:
       - 'players.json'
 
+concurrency:
+  group: game-time-tracker
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -31,6 +35,8 @@ jobs:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
           HENRIK_API_KEY: ${{ secrets.HENRIK_API_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          OSU_CLIENT_ID: ${{ secrets.OSU_CLIENT_ID }}
+          OSU_CLIENT_SECRET: ${{ secrets.OSU_CLIENT_SECRET }}
         run: python tracker.py --post
 
       - name: Commit updated data
@@ -38,4 +44,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add history.json summary.json
-          git diff --staged --quiet || (git commit -m "Update game time tracker data" && git push)
+          if ! git diff --staged --quiet; then
+            git commit -m "Update game time tracker data"
+            git pull --rebase origin main
+            git push
+          fi
