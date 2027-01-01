@@ -483,17 +483,18 @@ def build_profile_links(
     return " | ".join(links)
 
 
-def build_summary_and_embeds(players: list[dict], history: dict):
+def build_summary_and_embeds(players: list[dict], history: dict, target_year: int | None = None):
     now_local = datetime.now(LOCAL_TZ)
     today_date = now_local.date()
-    year = now_local.year
+    year = target_year or now_local.year
     year_start = datetime(year, 1, 1, tzinfo=LOCAL_TZ)
     year_start_ts = int(year_start.timestamp())
-    today_start_ts = int(datetime(year, now_local.month, now_local.day, tzinfo=LOCAL_TZ).timestamp())
+    year_end_ts = int(datetime(year + 1, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    today_start_ts = int(datetime(now_local.year, now_local.month, now_local.day, tzinfo=LOCAL_TZ).timestamp())
     week_cutoff_ts = int(time.time()) - (7 * 86400)
 
-    days_elapsed = (today_date - year_start.date()).days + 1
     days_in_year = 366 if ((year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)) else 365
+    days_elapsed = days_in_year if year < now_local.year else (today_date - year_start.date()).days + 1
 
     stats = {}
     account_to_owner = {}
@@ -546,7 +547,7 @@ def build_summary_and_embeds(players: list[dict], history: dict):
             s["bet_sec"] += dur
             s["bet_daily"][local_day] += dur
 
-        if start_ts >= year_start_ts:
+        if year_start_ts <= start_ts < year_end_ts:
             parts = entry_key.split(":")
             if len(parts) >= 3 and won is not None and m["game"] in {"lol", "valorant"}:
                 shared_matches[f"{m['game']}:{parts[-1]}"][owner] = won
@@ -810,7 +811,7 @@ def main():
         fetch_osu_stats(p, history, osu_token)
         save_json(HISTORY_FILE, history)
 
-    summary, embeds = build_summary_and_embeds(players, history)
+    summary, embeds = build_summary_and_embeds(players, history, target_year=target_year)
     save_json(SUMMARY_FILE, summary)
 
     if args.post and DISCORD_WEBHOOK_URL:
