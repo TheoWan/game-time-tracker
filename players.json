@@ -4,27 +4,62 @@
     "riot_name": "China",
     "riot_tag": "Wan",
     "lol_routing": "americas",
-    "val_region": "na"
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
   },
   {
     "display_name": "Theo",
     "riot_name": "人生流流長總會遇到幾條撚樣",
     "riot_tag": "YOU",
     "lol_routing": "americas",
-    "val_region": "na"
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
   },
   {
     "display_name": "Kenji",
     "riot_name": "KenGG",
     "riot_tag": "Hope",
     "lol_routing": "americas",
-    "val_region": "na"
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
   },
   {
     "display_name": "Kenji",
     "riot_name": "Ouro Kronii",
     "riot_tag": "xHope",
     "lol_routing": "americas",
-    "val_region": "na"
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
+  },
+  {
+    "display_name": "Ryan",
+    "riot_name": "racks99",
+    "riot_tag": "NA1",
+    "lol_routing": "americas",
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
+  },
+  {
+    "display_name": "Wes",
+    "riot_name": "darkstar1149",
+    "riot_tag": "GABA",
+    "lol_routing": "americas",
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
+  },
+  {
+    "display_name": "Alan",
+    "riot_name": "SacredStrike",
+    "riot_tag": "NA1",
+    "lol_routing": "americas",
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
   }
 ]
