@@ -866,46 +866,62 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         desc_lines = []
         embed_color = 3447003
         bet_status_plain = ""
+        bet_over_days = 0
+        bet_max_day_sec = 0
 
         if is_limit:
-            bet_budget_sec = BET_TOTAL_DAYS * DAILY_LIMIT_SEC
             stakes_sub = f"{BET_CHALLENGERS} challengers • ${BET_STAKE_EACH:,} each"
             if today_date < BET_START_DATE:
                 days_until = (BET_START_DATE - today_date).days
-                bet_status_plain = f"Starts Sep 25, 2027 (in {days_until} days) • ±${BET_TOTAL_STAKE:,}"
-                desc_lines.append(f"⏳ **1h/day Bet:** Starts `Sep 25, 2027` (in `{days_until} days`)")
+                bet_status_plain = f"Starts Sep 25, 2027 (in {days_until} days) • Strict 1h/day (no stacking)"
+                desc_lines.append(f"⏳ **1h/day Bet:** Starts `Sep 25, 2027` (in `{days_until} days`) • *No stacking*")
                 desc_lines.append(f"💰 **Stakes:** `±${BET_TOTAL_STAKE:,}` ({stakes_sub})")
                 embed_color = 5763719
-            elif today_date < BET_END_DATE:
-                bet_days = (today_date - BET_START_DATE).days + 1
-                diff_sec = (bet_days * DAILY_LIMIT_SEC) - s["bet_sec"]
-                left_sec = max(0, bet_budget_sec - s["bet_sec"])
-                streak = calc_clean_day_streak(s["bet_daily"], today_date, BET_START_DATE)
-                if diff_sec >= 0:
-                    embed_color = 5763719
-                    pace = f"✅ **Under pace** (`+{fmt_duration(diff_sec)}` banked)"
-                    stake_str = f"+${BET_TOTAL_STAKE:,}"
-                else:
-                    embed_color = 15548997
-                    pace = f"🚨 **Over pace** (`-{fmt_duration(abs(diff_sec))}` over)"
-                    stake_str = f"-${BET_TOTAL_STAKE:,}"
-                bet_status_plain = f"{fmt_duration(s['bet_sec'])} played • {fmt_duration(left_sec)} left • {stake_str}"
-                desc_lines.append(f"{pace} • 🧼 **Clean Streak:** `{streak}d`")
-                desc_lines.append(
-                    f"**Bet (Sep 25 '27–'28):** `{fmt_duration(s['bet_sec'])}` • "
-                    f"**Left:** `{fmt_duration(left_sec)}` / `{BET_TOTAL_DAYS}h`"
-                )
-                desc_lines.append(f"💰 **Stakes:** `{stake_str}` on current pace ({stakes_sub})")
             else:
-                passed = s["bet_sec"] <= bet_budget_sec
-                embed_color = 5763719 if passed else 15548997
-                stake_str = f"+${BET_TOTAL_STAKE:,}" if passed else f"-${BET_TOTAL_STAKE:,}"
-                bet_status_plain = f"{'Passed' if passed else 'Failed'} ({fmt_duration(s['bet_sec'])} / {BET_TOTAL_DAYS}h) • {stake_str}"
-                desc_lines.append(
-                    f"{'✅ **Bet Passed!**' if passed else '🚨 **Bet Failed**'} — "
-                    f"`{fmt_duration(s['bet_sec'])}` / `{BET_TOTAL_DAYS}h`"
-                )
-                desc_lines.append(f"💰 **Final Payout:** `{stake_str}` ({stakes_sub})")
+                eval_end = min(today_date, BET_END_DATE - timedelta(days=1))
+                cur = BET_START_DATE
+                while cur <= eval_end:
+                    day_sec = s["bet_daily"].get(cur, 0)
+                    if day_sec > bet_max_day_sec:
+                        bet_max_day_sec = day_sec
+                    if day_sec > DAILY_LIMIT_SEC:
+                        bet_over_days += 1
+                    cur += timedelta(days=1)
+
+                today_left = max(0, DAILY_LIMIT_SEC - s["today_sec"])
+                streak = calc_clean_day_streak(s["bet_daily"], eval_end, BET_START_DATE)
+                strict_ok = bet_over_days == 0
+
+                if today_date < BET_END_DATE:
+                    if strict_ok:
+                        embed_color = 5763719
+                        pace = f"✅ **Strict 1h/day intact** (`{fmt_duration(today_left)}` left today)"
+                        stake_str = f"+${BET_TOTAL_STAKE:,}"
+                    else:
+                        embed_color = 15548997
+                        pace = f"🚨 **Busted ({bet_over_days}d over 1h)**"
+                        stake_str = f"-${BET_TOTAL_STAKE:,}"
+                    bet_status_plain = (
+                        f"Today: {fmt_duration(s['today_sec'])}/1h • "
+                        f"Over days: {bet_over_days} • {stake_str}"
+                    )
+                    desc_lines.append(f"{pace} • 🧼 **Clean Streak:** `{streak}d`")
+                    desc_lines.append(
+                        f"**Max Day:** `{fmt_duration(bet_max_day_sec)}` • "
+                        f"**Bet Total:** `{fmt_duration(s['bet_sec'])}`"
+                    )
+                    desc_lines.append(f"💰 **Stakes:** `{stake_str}` ({stakes_sub})")
+                else:
+                    embed_color = 5763719 if strict_ok else 15548997
+                    stake_str = f"+${BET_TOTAL_STAKE:,}" if strict_ok else f"-${BET_TOTAL_STAKE:,}"
+                    bet_status_plain = (
+                        f"{'Passed' if strict_ok else 'Failed'} ({bet_over_days}d over 1h) • {stake_str}"
+                    )
+                    desc_lines.append(
+                        f"{'✅ **Bet Passed!**' if strict_ok else '🚨 **Bet Failed**'} — "
+                        f"`{bet_over_days}` days over 1h (max day `{fmt_duration(bet_max_day_sec)}`)"
+                    )
+                    desc_lines.append(f"💰 **Final Payout:** `{stake_str}` ({stakes_sub})")
 
         desc_lines.append(f"**Today:** {today_str} • **Last 7d:** `{fmt_duration(s['week_sec'])}`")
         desc_lines.append(" • ".join(wr_parts))
@@ -976,7 +992,10 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             "val_time": f"{fmt_duration(s['val_sec'])} ({fmt_games(s['val_games'])})",
             "osu_time": fmt_duration(s["osu_sec"]),
             "lol_wr": lol_wr.replace("`", ""), "val_wr": val_wr.replace("`", ""),
-            "bet": bet_status_plain, "last_match": s["last_match"],
+            "bet": bet_status_plain,
+            "bet_over_days": bet_over_days,
+            "bet_max_day_sec": bet_max_day_sec,
+            "last_match": s["last_match"],
         }
 
     group_lines = []
