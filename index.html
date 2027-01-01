@@ -39,7 +39,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 16px;
-      margin-bottom: 24px;
+      margin-bottom: 18px;
     }
     .title-group h1 { font-size: 1.65rem; font-weight: 700; letter-spacing: -0.02em; }
     .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
@@ -55,6 +55,30 @@
       outline: none;
     }
     select:focus, input:focus { border-color: var(--blue); }
+
+    .player-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .pill-btn {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill-btn:hover { border-color: var(--blue); color: var(--text); }
+    .pill-btn.active {
+      background: var(--blue-soft);
+      color: var(--blue);
+      border-color: var(--blue);
+    }
 
     .card {
       background: var(--card);
@@ -324,10 +348,13 @@
     const LOCAL_TZ = "America/Chicago";
     const DAILY_LIMIT_SEC = 3600;
     const LIMIT_PLAYER_NAME = "Theo";
+    const BET_START = "2027-09-25";
+    const BET_END = "2028-09-25";
 
     let rawPlayers = [];
     let rawHistory = { puuids: {}, matches: {}, ranks: {} };
     let selectedYear = null;
+    let selectedPlayers = new Set(); // Empty = "All"
 
     const dateFmt = new Intl.DateTimeFormat("en-CA", {
       timeZone: LOCAL_TZ,
@@ -369,11 +396,14 @@
       return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
     }
 
+    function daysBetween(startStr, endStr) {
+      const [y1, m1, d1] = startStr.split("-").map(Number);
+      const [y2, m2, d2] = endStr.split("-").map(Number);
+      return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+    }
+
     function dayOfYear(dateStr) {
-      const [y, m, d] = dateStr.split("-").map(Number);
-      const start = Date.UTC(y, 0, 1);
-      const cur = Date.UTC(y, m - 1, d);
-      return Math.floor((cur - start) / 86400000) + 1;
+      return daysBetween(`${dateStr.slice(0, 4)}-01-01`, dateStr) + 1;
     }
 
     function addDaysUTC(dateStr, delta) {
@@ -450,6 +480,8 @@
             lolRankedWins: 0, lolRankedLosses: 0, lolRankedResults: [],
             valRankedWins: 0, valRankedLosses: 0, valRankedResults: [],
             dailySecs: {},
+            betSec: 0,
+            betDailySecs: {},
             lolChamps: {}, valAgents: {},
             accounts: {},
           };
@@ -464,18 +496,24 @@
       }
 
       const yearMatches = [];
-      const weeklyBuckets = {};
 
       for (const m of Object.values(rawHistory.matches || {})) {
         const owner = accountToOwner[m.player];
         if (!owner) continue;
-        const dStr = toLocalDateStr(m.started_at);
-        const mYear = Number(dStr.slice(0, 4));
-        if (mYear !== year) continue;
-
         const s = stats[owner];
         const a = s.accounts[m.player];
+        const dStr = toLocalDateStr(m.started_at);
         const dur = Number(m.duration_sec || 0);
+        // Fallback: legacy 2026 matches without "ranked" key count toward WR
+        const isRanked = m.ranked !== false;
+
+        if (dStr >= BET_START && dStr < BET_END) {
+          s.betSec += dur;
+          s.betDailySecs[dStr] = (s.betDailySecs[dStr] || 0) + dur;
+        }
+
+        const mYear = Number(dStr.slice(0, 4));
+        if (mYear !== year) continue;
 
         s.dailySecs[dStr] = (s.dailySecs[dStr] || 0) + dur;
 
@@ -487,7 +525,7 @@
           a.valSec += dur; a.valGames++;
         }
 
-        if (m.ranked === true && typeof m.won === "boolean") {
+        if (isRanked && typeof m.won === "boolean") {
           if (m.game === "lol") {
             if (m.won) s.lolRankedWins++;
             else s.lolRankedLosses++;
@@ -522,13 +560,6 @@
           s.weekSec += dur;
         }
 
-        const [yy, mm, dd] = dStr.split("-").map(Number);
-        const dow = (new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay() + 6) % 7;
-        const weekKey = addDaysUTC(dStr, -dow);
-        if (!weeklyBuckets[weekKey]) weeklyBuckets[weekKey] = { lol: 0, val: 0 };
-        if (m.game === "lol") weeklyBuckets[weekKey].lol += dur;
-        else weeklyBuckets[weekKey].val += dur;
-
         yearMatches.push({ ...m, owner, dateStr: dStr });
       }
 
@@ -538,14 +569,112 @@
         year, todayStr, currentYear, daysInYear, daysElapsed,
         players: Object.values(stats).sort((a, b) => (b.lolSec + b.valSec) - (a.lolSec + a.valSec)),
         yearMatches,
-        weeklyBuckets,
       };
     }
 
-    function renderHeatmap(theo, year, todayStr, currentYear) {
+    function renderBetBanner(theo, todayStr) {
+      const betTotalDays = daysBetween(BET_START, BET_END);
+      const betBudgetSec = betTotalDays * DAILY_LIMIT_SEC;
+
+      if (todayStr < BET_START) {
+        const daysUntil = daysBetween(todayStr, BET_START);
+        return `
+          <div class="card">
+            <div class="card-title">
+              <span>${esc(theo.name)}'s 1h/Day Bet (Sep 25, 2027 – Sep 25, 2028)</span>
+              <span class="badge badge-blue">⏳ Starts in ${daysUntil} days</span>
+            </div>
+            <div class="banner-grid">
+              <div class="stat-box">
+                <div class="stat-label">Countdown</div>
+                <div class="stat-value">${daysUntil} days</div>
+                <div class="stat-sub">Begins Sep 25, 2027</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Bet Playtime</div>
+                <div class="stat-value">0h 00m</div>
+                <div class="stat-sub">Pre-bet games don't count</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Total Bet Cap</div>
+                <div class="stat-value">${betTotalDays}h 00m</div>
+                <div class="stat-sub">1h/day for ${betTotalDays} days</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const isActive = todayStr < BET_END;
+      const betDaysElapsed = isActive ? daysBetween(BET_START, todayStr) + 1 : betTotalDays;
+      const paceBudgetSec = betDaysElapsed * DAILY_LIMIT_SEC;
+      const diffSec = paceBudgetSec - theo.betSec;
+      const leftSec = Math.max(0, betBudgetSec - theo.betSec);
+      const avgPerDay = theo.betSec / betDaysElapsed;
+      const isUnder = diffSec >= 0;
+
+      let streak = 0;
+      let cursor = isActive ? todayStr : addDaysUTC(BET_END, -1);
+      while (cursor >= BET_START) {
+        if ((theo.betDailySecs[cursor] || 0) <= DAILY_LIMIT_SEC) {
+          streak++;
+          cursor = addDaysUTC(cursor, -1);
+        } else break;
+      }
+
+      const usedPct = Math.min(100, (theo.betSec / betBudgetSec) * 100);
+      const pacePct = Math.min(100, (betDaysElapsed / betTotalDays) * 100);
+      const badgeText = isActive
+        ? (isUnder ? `✅ Under pace (+${fmtDuration(diffSec)} banked)` : `🚨 Over pace (-${fmtDuration(Math.abs(diffSec))})`)
+        : (theo.betSec <= betBudgetSec ? `✅ Bet Passed!` : `🚨 Bet Failed`);
+
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>${esc(theo.name)}'s 1h/Day Bet (Sep 25, 2027 – Sep 25, 2028)</span>
+            <span class="badge ${isUnder ? "badge-green" : "badge-red"}">${badgeText}</span>
+          </div>
+          <div class="banner-grid">
+            <div class="stat-box">
+              <div class="stat-label">Bet Played</div>
+              <div class="stat-value">${fmtDuration(theo.betSec)}</div>
+              <div class="stat-sub">${fmtDuration(avgPerDay)} / day avg</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Pace Status</div>
+              <div class="stat-value ${isUnder ? "ok" : "warn"}">${isUnder ? "+" : "-"}${fmtDuration(Math.abs(diffSec))}</div>
+              <div class="stat-sub">Pace allowance: ${fmtDuration(paceBudgetSec)}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Bet Budget Left</div>
+              <div class="stat-value">${fmtDuration(leftSec)}</div>
+              <div class="stat-sub">of ${betTotalDays}h total cap</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Clean-Day Streak</div>
+              <div class="stat-value">🧼 ${streak} ${streak === 1 ? "day" : "days"}</div>
+              <div class="stat-sub">Consecutive bet days ≤ 1h</div>
+            </div>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-labels">
+              <span>Bet Budget Used: ${usedPct.toFixed(1)}%</span>
+              <span>Bet Elapsed Marker: ${pacePct.toFixed(1)}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${usedPct}%; background:${isUnder ? "var(--green)" : "var(--red)"};"></div>
+              <div class="pace-marker" style="left:${pacePct}%;" title="Expected 1h/day pace"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHeatmap(player, year, todayStr, currentYear) {
       const jan1 = `${year}-01-01`;
       const startDow = new Date(Date.UTC(year, 0, 1)).getUTCDay();
       const totalDays = isLeapYear(year) ? 366 : 365;
+      const isTheo = player.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase();
       let cells = "";
 
       for (let i = 0; i < startDow; i++) {
@@ -555,7 +684,7 @@
       for (let i = 0; i < totalDays; i++) {
         const dStr = addDaysUTC(jan1, i);
         const isFuture = year === currentYear && dStr > todayStr;
-        const sec = theo.dailySecs[dStr] || 0;
+        const sec = player.dailySecs[dStr] || 0;
         let cls = "rest";
         if (isFuture) cls = "future";
         else if (sec === 0) cls = "rest";
@@ -563,30 +692,42 @@
         else if (sec <= DAILY_LIMIT_SEC * 2) cls = "over-mild";
         else cls = "over-heavy";
 
-        const tip = isFuture ? `${dStr}: Upcoming` : `${dStr}: ${fmtDuration(sec)}`;
+        const inBet = isTheo && dStr >= BET_START && dStr < BET_END;
+        const suffix = inBet ? " [Bet active]" : "";
+        const tip = isFuture ? `${dStr}: Upcoming${suffix}` : `${dStr}: ${fmtDuration(sec)}${suffix}`;
         cells += `<div class="hm-cell ${cls}" title="${esc(tip)}"></div>`;
       }
 
       return `
         <div class="card">
           <div class="card-title">
-            <span>${esc(theo.name)}'s ${year} Daily Compliance Heatmap</span>
-            <span style="font-size:0.78rem; font-weight:400;">1h/day cap • Hover any square for exact time</span>
+            <span>${esc(player.name)}'s ${year} Daily Activity Heatmap</span>
+            <span style="font-size:0.78rem; font-weight:400;">Hover any square for exact time</span>
           </div>
           <div class="heatmap-scroll">
             <div class="heatmap-grid">${cells}</div>
           </div>
           <div class="hm-legend">
             <span><i class="hm-swatch" style="background:#1e293b;"></i> Rest day (0m)</span>
-            <span><i class="hm-swatch" style="background:#22c55e;"></i> On budget (≤ 1h)</span>
-            <span><i class="hm-swatch" style="background:#f97316;"></i> Over (1h–2h)</span>
-            <span><i class="hm-swatch" style="background:#ef4444;"></i> Heavy (> 2h)</span>
+            <span><i class="hm-swatch" style="background:#22c55e;"></i> ≤ 1h</span>
+            <span><i class="hm-swatch" style="background:#f97316;"></i> 1h–2h</span>
+            <span><i class="hm-swatch" style="background:#ef4444;"></i> > 2h</span>
           </div>
         </div>
       `;
     }
 
-    function renderWeeklyChart(weeklyBuckets) {
+    function renderWeeklyChart(matches, label) {
+      const weeklyBuckets = {};
+      for (const m of matches) {
+        const [yy, mm, dd] = m.dateStr.split("-").map(Number);
+        const dow = (new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay() + 6) % 7;
+        const weekKey = addDaysUTC(m.dateStr, -dow);
+        if (!weeklyBuckets[weekKey]) weeklyBuckets[weekKey] = { lol: 0, val: 0 };
+        if (m.game === "lol") weeklyBuckets[weekKey].lol += Number(m.duration_sec || 0);
+        else weeklyBuckets[weekKey].val += Number(m.duration_sec || 0);
+      }
+
       const keys = Object.keys(weeklyBuckets).sort().slice(-12);
       if (!keys.length) return "";
       const maxSec = Math.max(3600, ...keys.map(k => weeklyBuckets[k].lol + weeklyBuckets[k].val));
@@ -597,7 +738,6 @@
         const totalPct = Math.max(4, Math.round((total / maxSec) * 100));
         const lolPct = total > 0 ? Math.round((b.lol / total) * 100) : 0;
         const valPct = 100 - lolPct;
-        const label = k.slice(5);
         return `
           <div class="bar-col" title="Week of ${k}: ${fmtDuration(total)} (LoL ${fmtDuration(b.lol)} / Val ${fmtDuration(b.val)})">
             <div class="bar-val-lbl">${(total / 3600).toFixed(1)}h</div>
@@ -605,7 +745,7 @@
               <div class="bar-lol" style="height:${lolPct}%;"></div>
               <div class="bar-val" style="height:${valPct}%;"></div>
             </div>
-            <div class="bar-lbl">${label}</div>
+            <div class="bar-lbl">${k.slice(5)}</div>
           </div>
         `;
       }).join("");
@@ -613,7 +753,7 @@
       return `
         <div class="card">
           <div class="card-title">
-            <span>Weekly Group Play Time (Last ${keys.length} Weeks)</span>
+            <span>Weekly Play Time — ${esc(label)} (Last ${keys.length} Weeks)</span>
             <span style="font-size:0.78rem; font-weight:400;">
               <span style="color:var(--lol);">■</span> LoL &nbsp;
               <span style="color:var(--val);">■</span> Valorant
@@ -626,85 +766,41 @@
 
     function renderDashboard() {
       const data = computeYearData(selectedYear);
-      const { year, todayStr, currentYear, daysInYear, daysElapsed, players, yearMatches, weeklyBuckets } = data;
+      const { year, todayStr, currentYear, daysInYear, daysElapsed, players, yearMatches } = data;
       const ranksCache = rawHistory.ranks || {};
 
+      const isAll = selectedPlayers.size === 0;
+      const visiblePlayers = isAll ? players : players.filter(p => selectedPlayers.has(p.name));
+      const visibleNames = new Set(visiblePlayers.map(p => p.name));
+      const visibleMatches = yearMatches.filter(m => visibleNames.has(m.owner));
+
       document.getElementById("headerSubtitle").textContent =
-        `${year} Season • Day ${daysElapsed} of ${daysInYear} • ${yearMatches.length} tracked matches`;
+        `${year} Season • Day ${daysElapsed} of ${daysInYear} • ${visibleMatches.length} tracked matches`;
 
-      let html = "";
+      let html = `
+        <div class="player-filter-bar">
+          <button class="pill-btn ${isAll ? "active" : ""}" data-player="ALL">All (${players.length})</button>
+          ${players.map(p => `
+            <button class="pill-btn ${!isAll && selectedPlayers.has(p.name) ? "active" : ""}" data-player="${esc(p.name)}">
+              ${esc(p.name)}
+            </button>
+          `).join("")}
+        </div>
+      `;
 
-      const theo = players.find(p => p.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase());
+      const theo = visiblePlayers.find(p => p.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase());
       if (theo) {
-        const totalSec = theo.lolSec + theo.valSec;
-        const paceBudgetSec = daysElapsed * DAILY_LIMIT_SEC;
-        const annualBudgetSec = daysInYear * DAILY_LIMIT_SEC;
-        const diffSec = paceBudgetSec - totalSec;
-        const annualLeftSec = Math.max(0, annualBudgetSec - totalSec);
-        const avgPerDay = totalSec / daysElapsed;
+        html += renderBetBanner(theo, todayStr);
+      }
 
-        let streak = 0;
-        let cursor = year === currentYear ? todayStr : `${year}-12-31`;
-        const jan1 = `${year}-01-01`;
-        while (cursor >= jan1) {
-          if ((theo.dailySecs[cursor] || 0) <= DAILY_LIMIT_SEC) {
-            streak++;
-            cursor = addDaysUTC(cursor, -1);
-          } else break;
-        }
-
-        const usedPct = Math.min(100, (totalSec / annualBudgetSec) * 100);
-        const pacePct = Math.min(100, (daysElapsed / daysInYear) * 100);
-        const isUnder = diffSec >= 0;
-
-        html += `
-          <div class="card">
-            <div class="card-title">
-              <span>${esc(theo.name)}'s ${year} 1h/Day Budget Tracker</span>
-              <span class="badge ${isUnder ? "badge-green" : "badge-red"}">
-                ${isUnder ? `✅ Under pace (+${fmtDuration(diffSec)} banked)` : `🚨 Over pace (-${fmtDuration(Math.abs(diffSec))})`}
-              </span>
-            </div>
-            <div class="banner-grid">
-              <div class="stat-box">
-                <div class="stat-label">YTD Played</div>
-                <div class="stat-value">${fmtDuration(totalSec)}</div>
-                <div class="stat-sub">${fmtDuration(avgPerDay)} / day avg</div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-label">Pace Status</div>
-                <div class="stat-value ${isUnder ? "ok" : "warn"}">${isUnder ? "+" : "-"}${fmtDuration(Math.abs(diffSec))}</div>
-                <div class="stat-sub">Pace allowance: ${fmtDuration(paceBudgetSec)}</div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-label">${year} Budget Left</div>
-                <div class="stat-value">${fmtDuration(annualLeftSec)}</div>
-                <div class="stat-sub">of ${daysInYear}h annual cap</div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-label">Clean-Day Streak</div>
-                <div class="stat-value">🧼 ${streak} ${streak === 1 ? "day" : "days"}</div>
-                <div class="stat-sub">Consecutive days ≤ 1h</div>
-              </div>
-            </div>
-            <div class="progress-wrap">
-              <div class="progress-labels">
-                <span>Annual Budget Used: ${usedPct.toFixed(1)}%</span>
-                <span>Year Elapsed Marker: ${pacePct.toFixed(1)}%</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-fill" style="width:${usedPct}%; background:${isUnder ? "var(--green)" : "var(--red)"};"></div>
-                <div class="pace-marker" style="left:${pacePct}%;" title="Expected 1h/day pace"></div>
-              </div>
-            </div>
-          </div>
-        `;
-
-        html += renderHeatmap(theo, year, todayStr, currentYear);
+      // Show heatmap for single selected player, or Theo by default
+      const heatmapPlayer = visiblePlayers.length === 1 ? visiblePlayers[0] : theo;
+      if (heatmapPlayer) {
+        html += renderHeatmap(heatmapPlayer, year, todayStr, currentYear);
       }
 
       html += `<div class="players-grid">`;
-      for (const p of players) {
+      for (const p of visiblePlayers) {
         const totalSec = p.lolSec + p.valSec;
         const lolPct = totalSec > 0 ? Math.round((p.lolSec / totalSec) * 100) : 0;
         const valPct = totalSec > 0 ? 100 - lolPct : 0;
@@ -782,14 +878,13 @@
       }
       html += `</div>`;
 
-      html += renderWeeklyChart(weeklyBuckets);
+      const chartLabel = isAll ? "All Players" : visiblePlayers.map(p => p.name).join(", ");
+      html += renderWeeklyChart(visibleMatches, chartLabel);
 
-      const playerOptions = players.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
       html += `
         <div class="card">
           <div class="card-title"><span>Recent Matches (${year})</span></div>
           <div class="filters">
-            <select id="fPlayer"><option value="all">All Players</option>${playerOptions}</select>
             <select id="fGame">
               <option value="all">All Games</option>
               <option value="lol">League of Legends</option>
@@ -823,16 +918,28 @@
 
       document.getElementById("app").innerHTML = html;
 
+      document.querySelectorAll(".pill-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const name = btn.dataset.player;
+          if (name === "ALL") {
+            selectedPlayers.clear();
+          } else {
+            if (selectedPlayers.has(name)) selectedPlayers.delete(name);
+            else selectedPlayers.add(name);
+            if (selectedPlayers.size === players.length) selectedPlayers.clear();
+          }
+          renderDashboard();
+        });
+      });
+
       function renderTable() {
-        const fp = document.getElementById("fPlayer").value;
         const fg = document.getElementById("fGame").value;
         const fq = document.getElementById("fQueue").value;
         const fs = document.getElementById("fSearch").value.trim().toLowerCase();
 
-        const filtered = yearMatches.filter(m => {
-          if (fp !== "all" && m.owner !== fp) return false;
+        const filtered = visibleMatches.filter(m => {
           if (fg !== "all" && m.game !== fg) return false;
-          if (fq === "ranked" && m.ranked !== true) return false;
+          if (fq === "ranked" && m.ranked === false) return false;
           if (fs) {
             const hay = `${m.champ || ""} ${m.player || ""} ${m.owner || ""}`.toLowerCase();
             if (!hay.includes(fs)) return false;
@@ -871,7 +978,7 @@
         }).join("");
       }
 
-      ["fPlayer", "fGame", "fQueue", "fSearch"].forEach(id => {
+      ["fGame", "fQueue", "fSearch"].forEach(id => {
         document.getElementById(id).addEventListener("input", renderTable);
       });
       renderTable();
@@ -910,7 +1017,7 @@
       } catch (err) {
         const box = document.getElementById("errorBox");
         box.style.display = "block";
-        box.textContent = `Could not load tracker data: ${err.message} (Make sure index.html is served via GitHub Pages alongside players.json and history.json.)`;
+        box.textContent = `Could not load tracker data: ${err.message}`;
       }
     }
 
