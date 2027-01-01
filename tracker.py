@@ -722,6 +722,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
 
     days_in_year = 366 if ((year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)) else 365
     days_elapsed = days_in_year if year < now_local.year else (today_date - year_start.date()).days + 1
+    dashboard_year_url = f"{DASHBOARD_URL}?year={year}" if DASHBOARD_URL.startswith("http") else ""
 
     stats = {}
     account_to_owner = {}
@@ -878,7 +879,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
     embeds = [
         {
             "title": clamp_text(f"📅 {year} Game Time Tracker (Day {days_elapsed}/{days_in_year})", 256),
-            **({"url": DASHBOARD_URL} if DASHBOARD_URL.startswith("http") else {}),
+            **({"url": dashboard_year_url} if dashboard_year_url else {}),
             "color": 3447003,
         }
     ]
@@ -1061,14 +1062,14 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             "color": 15844367,
             "footer": {"text": clamp_text(f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}", 2048)},
         }
-        if DASHBOARD_URL.startswith("http"):
-            awards_embed["url"] = DASHBOARD_URL
+        if dashboard_year_url:
+            awards_embed["url"] = dashboard_year_url
         embeds.append(awards_embed)
 
     summary = {
         "updated_at": now_local.strftime("%Y-%m-%d %I:%M %p %Z"),
         "year": year,
-        "dashboard_url": DASHBOARD_URL,
+        "dashboard_url": dashboard_year_url or DASHBOARD_URL,
         "players": summary_players,
         "duos": top_duos,
         "leaderboard": [
