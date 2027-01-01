@@ -190,5 +190,14 @@
     "lol_platform": "na1",
     "val_region": "na",
     "opgg_region": "na"
+  },
+  {
+    "display_name": "Holo",
+    "riot_name": "holo",
+    "riot_tag": "awoo",
+    "lol_routing": "americas",
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
   }
 ]
