@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31 07:50 PM CST",
+  "updated_at": "2026-12-31 10:49 PM CST",
   "year": 2026,
   "dashboard_url": "https://theowan.github.io/game-time-tracker/",
   "players": {
@@ -8,7 +8,7 @@
       "ytd": "460h 25m",
       "ytd_sec": 1657521,
       "today": "6h 11m (9W-4L)",
-      "week": "26h 20m",
+      "week": "24h 52m",
       "lol_time": "456h 16m (939 games)",
       "val_time": "4h 08m (10 games)",
       "lol_wr": "49.8% (423W - 426L) \u2022 \u2744\ufe0f 2L",
@@ -29,7 +29,7 @@
       "ytd": "445h 33m",
       "ytd_sec": 1604023,
       "today": "2h 43m",
-      "week": "9h 04m",
+      "week": "8h 14m",
       "lol_time": "437h 59m (940 games)",
       "val_time": "7h 33m (20 games)",
       "lol_wr": "52.3% (476W - 434L) \u2022 \ud83d\udd25 3W",
@@ -50,7 +50,7 @@
       "ytd": "407h 54m",
       "ytd_sec": 1468446,
       "today": "1h 31m",
-      "week": "53h 53m",
+      "week": "52h 25m",
       "lol_time": "407h 54m (850 games)",
       "val_time": "0h 00m (0 games)",
       "lol_wr": "51.1% (419W - 401L)",
@@ -92,7 +92,7 @@
       "ytd": "67h 23m",
       "ytd_sec": 242618,
       "today": "2h 43m (1W-4L)",
-      "week": "7h 55m",
+      "week": "6h 27m",
       "lol_time": "63h 14m (144 games)",
       "val_time": "4h 09m (10 games)",
       "lol_wr": "50.0% (4W - 4L) \u2022 \u2744\ufe0f 2L",
@@ -113,17 +113,17 @@
     {
       "name": "Alan",
       "ytd": "460h 25m",
-      "week": "26h 20m"
+      "week": "24h 52m"
     },
     {
       "name": "Theo",
       "ytd": "445h 33m",
-      "week": "9h 04m"
+      "week": "8h 14m"
     },
     {
       "name": "Kenji",
       "ytd": "407h 54m",
-      "week": "53h 53m"
+      "week": "52h 25m"
     },
     {
       "name": "Ryan",
@@ -133,7 +133,7 @@
     {
       "name": "Wes",
       "ytd": "67h 23m",
-      "week": "7h 55m"
+      "week": "6h 27m"
     }
   ]
 }
