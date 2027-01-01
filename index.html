@@ -18,8 +18,6 @@
       --red-soft: rgba(239, 68, 68, 0.16);
       --blue: #3b82f6;
       --blue-soft: rgba(59, 130, 246, 0.16);
-      --purple: #a855f7;
-      --amber: #f59e0b;
       --lol: #38bdf8;
       --val: #fb7185;
     }
@@ -79,7 +77,6 @@
       gap: 8px;
     }
 
-    /* Banner */
     .banner-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -124,7 +121,6 @@
       opacity: 0.75;
     }
 
-    /* Heatmap */
     .heatmap-scroll { overflow-x: auto; padding-bottom: 6px; }
     .heatmap-grid {
       display: grid;
@@ -159,7 +155,6 @@
     .hm-legend span { display: inline-flex; align-items: center; gap: 5px; }
     .hm-swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
 
-    /* Players Grid */
     .players-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
@@ -188,7 +183,6 @@
     .badge-green { background: var(--green-soft); color: var(--green); }
     .badge-red { background: var(--red-soft); color: var(--red); }
     .badge-blue { background: var(--blue-soft); color: var(--blue); }
-    .badge-neutral { background: var(--card-2); color: var(--muted); border: 1px solid var(--border); }
 
     .mini-grid {
       display: grid;
@@ -201,7 +195,7 @@
       padding: 10px 12px;
     }
     .mini-stat .k { font-size: 0.75rem; color: var(--muted); }
-    .mini-stat .v { font-size: 1rem; font-weight: 600; margin-top: 2px; }
+    .mini-stat .v { font-size: 0.96rem; font-weight: 600; margin-top: 2px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
     .split-bar {
       height: 8px;
@@ -251,7 +245,6 @@
     .account-links a:hover { text-decoration: underline; }
     .account-meta { font-size: 0.8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-    /* Weekly Chart */
     .chart-bars {
       display: grid;
       grid-template-columns: repeat(12, 1fr);
@@ -275,7 +268,6 @@
     .bar-lbl { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
     .bar-val-lbl { font-size: 0.7rem; color: var(--muted); }
 
-    /* Matches Table */
     .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
@@ -411,8 +403,15 @@
       }
       if (count < 2) return "";
       return last
-        ? `<span class="badge badge-green">🔥 ${count}W streak</span>`
-        : `<span class="badge badge-red">❄️ ${count}L streak</span>`;
+        ? `<span class="badge badge-green">🔥 ${count}W</span>`
+        : `<span class="badge badge-red">❄️ ${count}L</span>`;
+    }
+
+    function fmtWrHtml(wins, losses, results) {
+      const decided = wins + losses;
+      if (decided === 0) return "N/A";
+      const pct = ((wins / decided) * 100).toFixed(1);
+      return `${pct}% (${wins}W - ${losses}L) ${calcStreak(results)}`;
     }
 
     function calcTopPick(map) {
@@ -448,8 +447,8 @@
             valSec: 0, valGames: 0,
             todaySec: 0, todayWins: 0, todayLosses: 0,
             weekSec: 0,
-            rankedWins: 0, rankedLosses: 0,
-            rankedResults: [],
+            lolRankedWins: 0, lolRankedLosses: 0, lolRankedResults: [],
+            valRankedWins: 0, valRankedLosses: 0, valRankedResults: [],
             dailySecs: {},
             lolChamps: {}, valAgents: {},
             accounts: {},
@@ -465,7 +464,7 @@
       }
 
       const yearMatches = [];
-      const weeklyBuckets = {}; // key: YYYY-MM-DD (Monday)
+      const weeklyBuckets = {};
 
       for (const m of Object.values(rawHistory.matches || {})) {
         const owner = accountToOwner[m.player];
@@ -489,9 +488,15 @@
         }
 
         if (m.ranked === true && typeof m.won === "boolean") {
-          if (m.won) s.rankedWins++;
-          else s.rankedLosses++;
-          s.rankedResults.push({ ts: m.started_at, won: m.won });
+          if (m.game === "lol") {
+            if (m.won) s.lolRankedWins++;
+            else s.lolRankedLosses++;
+            s.lolRankedResults.push({ ts: m.started_at, won: m.won });
+          } else if (m.game === "valorant") {
+            if (m.won) s.valRankedWins++;
+            else s.valRankedLosses++;
+            s.valRankedResults.push({ ts: m.started_at, won: m.won });
+          }
         }
 
         if (m.champ) {
@@ -517,9 +522,8 @@
           s.weekSec += dur;
         }
 
-        // Weekly chart aggregation (all players combined or Theo)
         const [yy, mm, dd] = dStr.split("-").map(Number);
-        const dow = (new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay() + 6) % 7; // Mon=0
+        const dow = (new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay() + 6) % 7;
         const weekKey = addDaysUTC(dStr, -dow);
         if (!weeklyBuckets[weekKey]) weeklyBuckets[weekKey] = { lol: 0, val: 0 };
         if (m.game === "lol") weeklyBuckets[weekKey].lol += dur;
@@ -540,7 +544,7 @@
 
     function renderHeatmap(theo, year, todayStr, currentYear) {
       const jan1 = `${year}-01-01`;
-      const startDow = new Date(Date.UTC(year, 0, 1)).getUTCDay(); // 0=Sun
+      const startDow = new Date(Date.UTC(year, 0, 1)).getUTCDay();
       const totalDays = isLeapYear(year) ? 366 : 365;
       let cells = "";
 
@@ -630,7 +634,6 @@
 
       let html = "";
 
-      // 1. Theo's Budget Banner & Heatmap
       const theo = players.find(p => p.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase());
       if (theo) {
         const totalSec = theo.lolSec + theo.valSec;
@@ -640,7 +643,6 @@
         const annualLeftSec = Math.max(0, annualBudgetSec - totalSec);
         const avgPerDay = totalSec / daysElapsed;
 
-        // Clean-day streak
         let streak = 0;
         let cursor = year === currentYear ? todayStr : `${year}-12-31`;
         const jan1 = `${year}-01-01`;
@@ -701,17 +703,14 @@
         html += renderHeatmap(theo, year, todayStr, currentYear);
       }
 
-      // 2. Side-by-side Player Cards
       html += `<div class="players-grid">`;
       for (const p of players) {
         const totalSec = p.lolSec + p.valSec;
         const lolPct = totalSec > 0 ? Math.round((p.lolSec / totalSec) * 100) : 0;
         const valPct = totalSec > 0 ? 100 - lolPct : 0;
-        const decided = p.rankedWins + p.rankedLosses;
-        const wrText = decided > 0
-          ? `${((p.rankedWins / decided) * 100).toFixed(1)}% (${p.rankedWins}W - ${p.rankedLosses}L)`
-          : "N/A";
-        const streakBadge = calcStreak(p.rankedResults);
+        const lolWrHtml = fmtWrHtml(p.lolRankedWins, p.lolRankedLosses, p.lolRankedResults);
+        const valWrHtml = fmtWrHtml(p.valRankedWins, p.valRankedLosses, p.valRankedResults);
+        const showValWr = p.valGames > 0 || (p.valRankedWins + p.valRankedLosses) > 0;
         const todayWL = (p.todayWins + p.todayLosses) > 0 ? ` (${p.todayWins}W-${p.todayLosses}L)` : "";
         const todayText = p.todaySec > 0 ? `${fmtDuration(p.todaySec)}${todayWL}` : "Rest day";
         const topLol = calcTopPick(p.lolChamps);
@@ -745,15 +744,20 @@
           <div class="card player-card">
             <div class="player-header">
               <div>
-                <div class="player-name">${esc(p.name)} ${streakBadge}</div>
+                <div class="player-name">${esc(p.name)}</div>
                 <div class="subtitle">${fmtDuration(totalSec)} YTD • ${fmtGames(p.lolGames + p.valGames)}</div>
               </div>
             </div>
             <div class="mini-grid">
               <div class="mini-stat">
-                <div class="k">Ranked Win Rate</div>
-                <div class="v">${wrText}</div>
+                <div class="k" style="color:var(--lol);">LoL Ranked WR</div>
+                <div class="v">${lolWrHtml}</div>
               </div>
+              ${showValWr ? `
+              <div class="mini-stat">
+                <div class="k" style="color:var(--val);">Val Comp WR</div>
+                <div class="v">${valWrHtml}</div>
+              </div>` : ""}
               <div class="mini-stat">
                 <div class="k">Today / Last 7d</div>
                 <div class="v">${todayText}</div>
@@ -778,10 +782,8 @@
       }
       html += `</div>`;
 
-      // 3. Weekly Chart
       html += renderWeeklyChart(weeklyBuckets);
 
-      // 4. Filterable Recent Matches Table
       const playerOptions = players.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
       html += `
         <div class="card">
