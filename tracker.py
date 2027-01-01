@@ -3,7 +3,7 @@ import json
 import os
 import time
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
@@ -16,9 +16,13 @@ DASHBOARD_URL = "https://theowan.github.io/game-time-tracker/"
 
 PLAYERS_FILE = "players.json"
 HISTORY_FILE = "history.json"
+SUMMARY_FILE = "summary.json"
 LOCAL_TZ = ZoneInfo("America/Chicago")
 DAILY_LIMIT_SEC = 3600  # 1 hour per day
-LIMIT_PLAYER_NAME = "Theo"  # Only this player tracks the 1h/day cap & clean-day streak
+LIMIT_PLAYER_NAME = "Theo"  # Only this player tracks the 1h/day bet
+BET_START_DATE = date(2027, 9, 25)
+BET_END_DATE = date(2028, 9, 25)
+BET_TOTAL_DAYS = (BET_END_DATE - BET_START_DATE).days  # 366 days (2028 is a leap year)
 LOL_RANKED_QUEUES = {420, 440}  # Ranked Solo/Duo, Ranked Flex
 
 
@@ -309,10 +313,10 @@ def fmt_wr(wins: int, losses: int, results: list[tuple[int, bool]]) -> str:
     return f"`{wr:.1f}%` ({wins}W - {losses}L){streak_str}"
 
 
-def calc_clean_day_streak(daily_secs: dict, today_date, year_start_date) -> int:
+def calc_clean_day_streak(daily_secs: dict, end_date: date, start_date: date) -> int:
     streak = 0
-    day = today_date
-    while day >= year_start_date:
+    day = end_date
+    while day >= start_date:
         if daily_secs.get(day, 0) <= DAILY_LIMIT_SEC:
             streak += 1
             day -= timedelta(days=1)
@@ -340,25 +344,17 @@ def build_profile_links(riot_name: str, riot_tag: str, opgg_region: str, has_val
     return " | ".join(links)
 
 
-def post_leaderboard(players: list[dict], history: dict):
-    if not DISCORD_WEBHOOK_URL:
-        print("DISCORD_WEBHOOK_URL is not set; skipping post.", flush=True)
-        return
-
+def build_summary_and_embeds(players: list[dict], history: dict):
     now_local = datetime.now(LOCAL_TZ)
+    today_date = now_local.date()
     year = now_local.year
     year_start = datetime(year, 1, 1, tzinfo=LOCAL_TZ)
     year_start_ts = int(year_start.timestamp())
-    today_start = datetime(year, now_local.month, now_local.day, tzinfo=LOCAL_TZ)
-    today_start_ts = int(today_start.timestamp())
+    today_start_ts = int(datetime(year, now_local.month, now_local.day, tzinfo=LOCAL_TZ).timestamp())
     week_cutoff_ts = int(time.time()) - (7 * 86400)
 
-    days_elapsed = (now_local.date() - year_start.date()).days + 1
-    is_leap = (year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)
-    days_in_year = 366 if is_leap else 365
-
-    pace_budget_sec = days_elapsed * DAILY_LIMIT_SEC
-    annual_budget_sec = days_in_year * DAILY_LIMIT_SEC
+    days_elapsed = (today_date - year_start.date()).days + 1
+    days_in_year = 366 if ((year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)) else 365
 
     stats = {}
     account_to_owner = {}
@@ -368,37 +364,23 @@ def post_leaderboard(players: list[dict], history: dict):
         account_to_owner[key] = owner
         if owner not in stats:
             stats[owner] = {
-                "name": owner,
-                "lol_sec": 0,
-                "lol_games": 0,
-                "val_sec": 0,
-                "val_games": 0,
-                "today_sec": 0,
-                "today_wins": 0,
-                "today_losses": 0,
-                "week_sec": 0,
-                "lol_ranked_wins": 0,
-                "lol_ranked_losses": 0,
-                "lol_ranked_results": [],
-                "val_ranked_wins": 0,
-                "val_ranked_losses": 0,
-                "val_ranked_results": [],
-                "daily_secs": defaultdict(int),
-                "lol_champs": {},
-                "val_agents": {},
-                "accounts": {},
+                "name": owner, "lol_sec": 0, "lol_games": 0, "val_sec": 0, "val_games": 0,
+                "today_sec": 0, "today_wins": 0, "today_losses": 0,
+                "week_sec": 0, "week_rw": 0, "week_rl": 0,
+                "lol_rw": 0, "lol_rl": 0, "lol_res": [],
+                "val_rw": 0, "val_rl": 0, "val_res": [],
+                "bet_sec": 0, "bet_daily": defaultdict(int),
+                "lol_champs": {}, "val_agents": {}, "accounts": {}, "last_match": None,
             }
         stats[owner]["accounts"][key] = {
-            "riot_name": p["riot_name"],
-            "riot_tag": p["riot_tag"],
+            "riot_name": p["riot_name"], "riot_tag": p["riot_tag"],
             "opgg_region": p.get("opgg_region", "na"),
-            "lol_sec": 0,
-            "lol_games": 0,
-            "val_sec": 0,
-            "val_games": 0,
+            "lol_sec": 0, "lol_games": 0, "val_sec": 0, "val_games": 0,
         }
 
-    for m in history["matches"].values():
+    shared_matches = defaultdict(dict)  # "game:mid" -> {owner: won}
+
+    for entry_key, m in history["matches"].items():
         acc_key = m["player"]
         owner = account_to_owner.get(acc_key)
         if not owner:
@@ -408,11 +390,25 @@ def post_leaderboard(players: list[dict], history: dict):
         start_ts = m["started_at"]
         dur = m["duration_sec"]
         won = m.get("won")
-        is_ranked = m.get("ranked") is True
+        # Fallback: legacy 2026 matches without "ranked" key count toward WR; new matches strictly check ranked
+        is_ranked = m.get("ranked") is not False
+        local_day = datetime.fromtimestamp(start_ts, tz=LOCAL_TZ).date()
+
+        if s["last_match"] is None or start_ts > s["last_match"]["started_at"]:
+            s["last_match"] = {
+                "game": m["game"], "champ": m.get("champ") or "Unknown",
+                "won": won, "ranked": is_ranked, "duration_sec": dur, "started_at": start_ts,
+                "kda": f"{m.get('kills', 0)}/{m.get('deaths', 0)}/{m.get('assists', 0)}",
+            }
+
+        if BET_START_DATE <= local_day < BET_END_DATE:
+            s["bet_sec"] += dur
+            s["bet_daily"][local_day] += dur
 
         if start_ts >= year_start_ts:
-            local_day = datetime.fromtimestamp(start_ts, tz=LOCAL_TZ).date()
-            s["daily_secs"][local_day] += dur
+            parts = entry_key.split(":")
+            if len(parts) >= 3 and won is not None:
+                shared_matches[f"{m['game']}:{parts[-1]}"][owner] = won
 
             if m["game"] == "lol":
                 s["lol_sec"] += dur
@@ -427,32 +423,26 @@ def post_leaderboard(players: list[dict], history: dict):
 
             if is_ranked and won is not None:
                 if m["game"] == "lol":
-                    if won:
-                        s["lol_ranked_wins"] += 1
-                    else:
-                        s["lol_ranked_losses"] += 1
-                    s["lol_ranked_results"].append((start_ts, won))
+                    s["lol_rw" if won else "lol_rl"] += 1
+                    s["lol_res"].append((start_ts, won))
                 elif m["game"] == "valorant":
-                    if won:
-                        s["val_ranked_wins"] += 1
-                    else:
-                        s["val_ranked_losses"] += 1
-                    s["val_ranked_results"].append((start_ts, won))
+                    s["val_rw" if won else "val_rl"] += 1
+                    s["val_res"].append((start_ts, won))
 
             champ = m.get("champ")
             if champ:
                 bucket = s["lol_champs"] if m["game"] == "lol" else s["val_agents"]
-                entry = bucket.setdefault(
+                e = bucket.setdefault(
                     champ, {"games": 0, "wins": 0, "losses": 0, "kills": 0, "deaths": 0, "assists": 0}
                 )
-                entry["games"] += 1
+                e["games"] += 1
                 if won is True:
-                    entry["wins"] += 1
+                    e["wins"] += 1
                 elif won is False:
-                    entry["losses"] += 1
-                entry["kills"] += int(m.get("kills", 0))
-                entry["deaths"] += int(m.get("deaths", 0))
-                entry["assists"] += int(m.get("assists", 0))
+                    e["losses"] += 1
+                e["kills"] += int(m.get("kills", 0))
+                e["deaths"] += int(m.get("deaths", 0))
+                e["assists"] += int(m.get("assists", 0))
 
         if start_ts >= today_start_ts:
             s["today_sec"] += dur
@@ -463,118 +453,161 @@ def post_leaderboard(players: list[dict], history: dict):
 
         if start_ts >= week_cutoff_ts:
             s["week_sec"] += dur
+            if is_ranked and won is not None:
+                s["week_rw" if won else "week_rl"] += 1
 
-    ranked_players = sorted(
-        stats.values(),
-        key=lambda x: x["lol_sec"] + x["val_sec"],
-        reverse=True,
-    )
+    # Compute Duo / Squad WR
+    duo_stats = defaultdict(lambda: {"wins": 0, "games": 0})
+    for owners_map in shared_matches.values():
+        if len(owners_map) < 2:
+            continue
+        names = sorted(owners_map.keys())
+        for i in range(len(names)):
+            for j in range(i + 1, len(names)):
+                pair = f"{names[i]} + {names[j]}"
+                duo_stats[pair]["games"] += 1
+                if owners_map[names[i]] and owners_map[names[j]]:
+                    duo_stats[pair]["wins"] += 1
 
+    top_duos = sorted(duo_stats.items(), key=lambda kv: kv[1]["games"], reverse=True)[:5]
+    ranked_players = sorted(stats.values(), key=lambda x: x["lol_sec"] + x["val_sec"], reverse=True)
     ranks_cache = history.get("ranks", {})
-    theo_over_pace = False
-    lines = []
 
-    for s in ranked_players:
+    embeds = []
+    summary_players = {}
+
+    for idx, s in enumerate(ranked_players):
         total_sec = s["lol_sec"] + s["val_sec"]
-        avg_per_day = total_sec // days_elapsed
-        is_limit_player = s["name"].lower() == LIMIT_PLAYER_NAME.lower()
+        is_limit = s["name"].lower() == LIMIT_PLAYER_NAME.lower()
+        today_wl = f" ({s['today_wins']}W-{s['today_losses']}L)" if (s["today_wins"] + s["today_losses"]) else ""
+        today_str = f"`{fmt_duration(s['today_sec'])}`{today_wl}" if s["today_sec"] > 0 else "`0h 00m` (Rest day)"
 
-        if s["today_sec"] > 0:
-            today_wl = f" ({s['today_wins']}W - {s['today_losses']}L)" if (s["today_wins"] + s["today_losses"]) > 0 else ""
-            today_str = f"`{fmt_duration(s['today_sec'])}`{today_wl}"
-        else:
-            today_str = "`0h 00m` (Rest day)"
+        lol_wr = fmt_wr(s["lol_rw"], s["lol_rl"], s["lol_res"])
+        val_wr = fmt_wr(s["val_rw"], s["val_rl"], s["val_res"])
+        wr_parts = [f"🏆 **LoL Ranked WR:** {lol_wr}"]
+        if s["val_games"] > 0 or (s["val_rw"] + s["val_rl"]) > 0:
+            wr_parts.append(f"🎯 **Val Comp WR:** {val_wr}")
 
-        lol_wr_str = fmt_wr(s["lol_ranked_wins"], s["lol_ranked_losses"], s["lol_ranked_results"])
-        val_wr_str = fmt_wr(s["val_ranked_wins"], s["val_ranked_losses"], s["val_ranked_results"])
-        wr_parts = [f"🏆 **LoL Ranked WR:** {lol_wr_str}"]
-        if s["val_games"] > 0 or (s["val_ranked_wins"] + s["val_ranked_losses"]) > 0:
-            wr_parts.append(f"🎯 **Val Comp WR:** {val_wr_str}")
-        wr_line = " • ".join(wr_parts)
+        top_parts = [p for p in [fmt_top_pick(s["lol_champs"], "Top LoL"), fmt_top_pick(s["val_agents"], "Top Val")] if p]
+        desc_lines = []
+        embed_color = 3447003  # Blue default
+        bet_status_plain = ""
 
-        top_parts = [
-            p for p in [
-                fmt_top_pick(s["lol_champs"], "Top LoL"),
-                fmt_top_pick(s["val_agents"], "Top Val"),
-            ] if p
-        ]
-        top_line = f"\n> {' • '.join(top_parts)}" if top_parts else ""
-
-        if is_limit_player:
-            diff_sec = pace_budget_sec - total_sec
-            annual_left_sec = annual_budget_sec - total_sec
-            clean_streak = calc_clean_day_streak(s["daily_secs"], now_local.date(), year_start.date())
-            clean_label = "day" if clean_streak == 1 else "days"
-
-            if diff_sec >= 0:
-                pace_status = f"✅ **Under pace** (`+{fmt_duration(diff_sec)}` banked)"
-            else:
-                theo_over_pace = True
-                pace_status = f"🚨 **Over pace** (`-{fmt_duration(abs(diff_sec))}` over limit)"
-
-            block = (
-                f"### {s['name']} — `{fmt_duration(total_sec)}` YTD (`{fmt_duration(avg_per_day)}`/day)\n"
-                f"> {pace_status} • 🧼 **Clean Streak:** `{clean_streak} {clean_label}`\n"
-                f"> **Today:** {today_str} • **Last 7 Days:** `{fmt_duration(s['week_sec'])}`\n"
-                f"> {wr_line}\n"
-                f"> **League of Legends:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])}) • "
-                f"**Valorant:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})\n"
-                f"> **{year} Budget Left:** `{fmt_duration(annual_left_sec)}` / `{days_in_year}h`"
-                f"{top_line}"
-            )
-        else:
-            block = (
-                f"### {s['name']} — `{fmt_duration(total_sec)}` YTD\n"
-                f"> {wr_line}\n"
-                f"> **Today:** {today_str} • **Last 7 Days:** `{fmt_duration(s['week_sec'])}`\n"
-                f"> **League of Legends:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])}) • "
-                f"**Valorant:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})"
-                f"{top_line}"
-            )
-
-        if len(s["accounts"]) >= 1:
-            acc_lines = ["\n**Accounts**"]
-            sorted_accs = sorted(
-                s["accounts"].items(),
-                key=lambda item: item[1]["lol_sec"] + item[1]["val_sec"],
-                reverse=True,
-            )
-            for acc_key, a in sorted_accs:
-                acc_total = a["lol_sec"] + a["val_sec"]
-                acc_ranks = ranks_cache.get(acc_key, {})
-                rank_badges = []
-                if acc_ranks.get("lol"):
-                    rank_badges.append(f"LoL: {acc_ranks['lol']}")
-                if acc_ranks.get("valorant"):
-                    rank_badges.append(f"Val: {acc_ranks['valorant']}")
-                rank_suffix = f" `[{' | '.join(rank_badges)}]`" if rank_badges else ""
-
-                has_val = a["val_games"] > 0 or bool(acc_ranks.get("valorant"))
-                links_str = build_profile_links(a["riot_name"], a["riot_tag"], a["opgg_region"], has_val)
-
-                acc_lines.append(
-                    f"> **{acc_key}**{rank_suffix} — `{fmt_duration(acc_total)}` • {links_str}\n"
-                    f"> \u2003League of Legends: `{fmt_duration(a['lol_sec'])}` ({fmt_games(a['lol_games'])}) • "
-                    f"Valorant: `{fmt_duration(a['val_sec'])}` ({fmt_games(a['val_games'])})"
+        if is_limit:
+            bet_budget_sec = BET_TOTAL_DAYS * DAILY_LIMIT_SEC
+            if today_date < BET_START_DATE:
+                days_until = (BET_START_DATE - today_date).days
+                bet_status_plain = f"Starts Sep 25, 2027 (in {days_until} days)"
+                desc_lines.append(f"⏳ **1h/day Bet:** Starts `Sep 25, 2027` (in `{days_until} days`)")
+                embed_color = 5763719
+            elif today_date < BET_END_DATE:
+                bet_days = (today_date - BET_START_DATE).days + 1
+                diff_sec = (bet_days * DAILY_LIMIT_SEC) - s["bet_sec"]
+                left_sec = max(0, bet_budget_sec - s["bet_sec"])
+                streak = calc_clean_day_streak(s["bet_daily"], today_date, BET_START_DATE)
+                if diff_sec >= 0:
+                    embed_color = 5763719
+                    pace = f"✅ **Under pace** (`+{fmt_duration(diff_sec)}` banked)"
+                else:
+                    embed_color = 15548997
+                    pace = f"🚨 **Over pace** (`-{fmt_duration(abs(diff_sec))}` over)"
+                bet_status_plain = f"{fmt_duration(s['bet_sec'])} played • {fmt_duration(left_sec)} left"
+                desc_lines.append(f"{pace} • 🧼 **Clean Streak:** `{streak}d`")
+                desc_lines.append(
+                    f"**Bet (Sep 25 '27–'28):** `{fmt_duration(s['bet_sec'])}` • "
+                    f"**Left:** `{fmt_duration(left_sec)}` / `{BET_TOTAL_DAYS}h`"
                 )
-            block += "\n" + "\n".join(acc_lines)
+            else:
+                passed = s["bet_sec"] <= bet_budget_sec
+                embed_color = 5763719 if passed else 15548997
+                bet_status_plain = f"{'Passed' if passed else 'Failed'} ({fmt_duration(s['bet_sec'])} / {BET_TOTAL_DAYS}h)"
+                desc_lines.append(
+                    f"{'✅ **Bet Passed!**' if passed else '🚨 **Bet Failed**'} — "
+                    f"`{fmt_duration(s['bet_sec'])}` / `{BET_TOTAL_DAYS}h`"
+                )
 
-        lines.append(block)
+        desc_lines.append(f"**Today:** {today_str} • **Last 7d:** `{fmt_duration(s['week_sec'])}`")
+        desc_lines.append(" • ".join(wr_parts))
+        desc_lines.append(
+            f"**LoL:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])}) • "
+            f"**Val:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})"
+        )
+        if top_parts:
+            desc_lines.append(" • ".join(top_parts))
 
-    embed = {
-        "title": f"📅 {year} Game Time Tracker (Day {days_elapsed}/{days_in_year})",
-        "description": "\n\n".join(lines) if lines else "No players configured.",
-        "color": 15548997 if theo_over_pace else 5763719,
-        "footer": {
-            "text": f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}"
-        },
+        acc_lines = []
+        for acc_key, a in sorted(s["accounts"].items(), key=lambda x: x[1]["lol_sec"] + x[1]["val_sec"], reverse=True):
+            r = ranks_cache.get(acc_key, {})
+            badges = [b for b in [f"LoL: {r['lol']}" if r.get("lol") else "", f"Val: {r['valorant']}" if r.get("valorant") else ""] if b]
+            rank_sfx = f" `[{' | '.join(badges)}]`" if badges else ""
+            has_val = a["val_games"] > 0 or bool(r.get("valorant"))
+            links = build_profile_links(a["riot_name"], a["riot_tag"], a["opgg_region"], has_val)
+            acc_lines.append(f"> **{acc_key}**{rank_sfx} — `{fmt_duration(a['lol_sec'] + a['val_sec'])}` • {links}")
+        if acc_lines:
+            desc_lines.append("\n" + "\n".join(acc_lines))
+
+        embed = {
+            "title": f"{s['name']} — {fmt_duration(total_sec)} YTD",
+            "description": "\n".join(desc_lines),
+            "color": embed_color,
+        }
+        if idx == 0 and DASHBOARD_URL.startswith("http"):
+            embed["url"] = DASHBOARD_URL
+        embeds.append(embed)
+
+        summary_players[s["name"].lower()] = {
+            "name": s["name"], "ytd": fmt_duration(total_sec), "ytd_sec": total_sec,
+            "today": today_str.replace("`", ""), "week": fmt_duration(s["week_sec"]),
+            "lol_time": f"{fmt_duration(s['lol_sec'])} ({fmt_games(s['lol_games'])})",
+            "val_time": f"{fmt_duration(s['val_sec'])} ({fmt_games(s['val_games'])})",
+            "lol_wr": lol_wr.replace("`", ""), "val_wr": val_wr.replace("`", ""),
+            "bet": bet_status_plain, "last_match": s["last_match"],
+        }
+
+    # Weekly Awards + Duo Win Rates Embed
+    group_lines = []
+    if ranked_players:
+        grinder = max(ranked_players, key=lambda x: x["week_sec"])
+        grass = min(ranked_players, key=lambda x: x["week_sec"])
+        mvp_pool = [p for p in ranked_players if (p["week_rw"] + p["week_rl"]) >= 5]
+        group_lines.append(f"🔥 **Biggest Grinder (7d):** {grinder['name']} (`{fmt_duration(grinder['week_sec'])}`)")
+        group_lines.append(f"🌿 **Touch Grass Award (7d):** {grass['name']} (`{fmt_duration(grass['week_sec'])}`)")
+        if mvp_pool:
+            mvp = max(mvp_pool, key=lambda x: x["week_rw"] / (x["week_rw"] + x["week_rl"]))
+            mvp_wr = (mvp["week_rw"] / (mvp["week_rw"] + mvp["week_rl"])) * 100
+            group_lines.append(
+                f"👑 **Weekly MVP (5+ ranked):** {mvp['name']} (`{mvp_wr:.1f}%`, {mvp['week_rw']}W-{mvp['week_rl']}L)"
+            )
+
+    if top_duos:
+        duo_str = "\n".join(
+            f"> **{pair}:** `{(d['wins'] / d['games']) * 100:.0f}% WR` ({d['wins']}W-{d['games'] - d['wins']}L)"
+            for pair, d in top_duos
+        )
+        group_lines.append(f"\n🤝 **Top Duos ({year})**\n{duo_str}")
+
+    if group_lines:
+        awards_embed = {
+            "title": f"🏅 {year} Weekly Awards & Duos (Day {days_elapsed}/{days_in_year})",
+            "description": "\n".join(group_lines),
+            "color": 15844367,  # Gold
+            "footer": {"text": f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}"},
+        }
+        if DASHBOARD_URL.startswith("http"):
+            awards_embed["url"] = DASHBOARD_URL
+        embeds.append(awards_embed)
+
+    summary = {
+        "updated_at": now_local.strftime("%Y-%m-%d %I:%M %p %Z"),
+        "year": year,
+        "dashboard_url": DASHBOARD_URL,
+        "players": summary_players,
+        "leaderboard": [
+            {"name": s["name"], "ytd": fmt_duration(s["lol_sec"] + s["val_sec"]), "week": fmt_duration(s["week_sec"])}
+            for s in ranked_players
+        ],
     }
-    if DASHBOARD_URL.startswith("http"):
-        embed["url"] = DASHBOARD_URL
-
-    resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": [embed]}, timeout=15)
-    resp.raise_for_status()
-    print("Yearly tracker posted to Discord.", flush=True)
+    return summary, embeds[:10]
 
 
 def main():
@@ -590,11 +623,15 @@ def main():
         fetch_val_matches(p, history)
         fetch_lol_rank(p, history)
         fetch_val_rank(p, history)
+        save_json(HISTORY_FILE, history)
 
-    save_json(HISTORY_FILE, history)
+    summary, embeds = build_summary_and_embeds(players, history)
+    save_json(SUMMARY_FILE, summary)
 
-    if args.post:
-        post_leaderboard(players, history)
+    if args.post and DISCORD_WEBHOOK_URL:
+        resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": embeds}, timeout=15)
+        resp.raise_for_status()
+        print(f"Posted {len(embeds)} embeds to Discord.", flush=True)
 
 
 if __name__ == "__main__":
