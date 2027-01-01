@@ -348,12 +348,10 @@
     const LIMIT_PLAYER_NAME = "Theo";
     const BET_START = "2027-09-25";
     const BET_END = "2028-09-25";
-    const BET_CHALLENGERS = 2;
-    const BET_STAKE_EACH = 1000;
-    const BET_TOTAL_STAKE = BET_CHALLENGERS * BET_STAKE_EACH;
 
     let rawPlayers = [];
     let rawHistory = { puuids: {}, matches: {}, ranks: {} };
+    let rawBets = { bets: {} };
     let selectedYear = null;
     let selectedPlayer = "ALL"; // Default = "All"
     let selectedGame = "ALL";   // Default = "All Games"
@@ -582,7 +580,14 @@
     function renderBetBanner(theo, todayStr) {
       const betTotalDays = daysBetween(BET_START, BET_END);
       const betBudgetSec = betTotalDays * DAILY_LIMIT_SEC;
-      const stakeSub = `${BET_CHALLENGERS} challengers ($${BET_STAKE_EACH.toLocaleString()} each)`;
+
+      const betEntries = Object.values(rawBets.bets || {})
+        .filter(b => Number(b.amount) > 0)
+        .sort((a, b) => Number(b.amount) - Number(a.amount));
+      const totalPot = betEntries.reduce((sum, b) => sum + Number(b.amount), 0);
+      const stakeSub = betEntries.length
+        ? betEntries.map(b => `${esc(b.name)} ($${Number(b.amount).toLocaleString()})`).join(" • ")
+        : "No challengers yet (use /bet in Discord)";
 
       if (todayStr < BET_START) {
         const daysUntil = daysBetween(todayStr, BET_START);
@@ -610,7 +615,7 @@
               </div>
               <div class="stat-box">
                 <div class="stat-label">Stakes</div>
-                <div class="stat-value">±$${BET_TOTAL_STAKE.toLocaleString()}</div>
+                <div class="stat-value">±$${totalPot.toLocaleString()}</div>
                 <div class="stat-sub">${stakeSub}</div>
               </div>
             </div>
@@ -670,7 +675,7 @@
             </div>
             <div class="stat-box">
               <div class="stat-label">${isActive ? "Stakes (On Pace)" : "Final Payout"}</div>
-              <div class="stat-value ${isUnder ? "ok" : "warn"}">${isUnder ? "+" : "-"}$${BET_TOTAL_STAKE.toLocaleString()}</div>
+              <div class="stat-value ${isUnder ? "ok" : "warn"}">${isUnder ? "+" : "-"}$${totalPot.toLocaleString()}</div>
               <div class="stat-sub">${stakeSub}</div>
             </div>
           </div>
@@ -1024,15 +1029,17 @@
     async function init() {
       try {
         const bust = `?t=${Date.now()}`;
-        const [pResp, hResp] = await Promise.all([
+        const [pResp, hResp, bResp] = await Promise.all([
           fetch(`./players.json${bust}`),
           fetch(`./history.json${bust}`),
+          fetch(`./bets.json${bust}`).catch(() => null),
         ]);
         if (!pResp.ok || !hResp.ok) {
           throw new Error(`Failed to load JSON files (players: ${pResp.status}, history: ${hResp.status}).`);
         }
         rawPlayers = await pResp.json();
         rawHistory = await hResp.json();
+        rawBets = (bResp && bResp.ok) ? await bResp.json() : { bets: {} };
 
         const params = new URLSearchParams(window.location.search);
         const urlYear = Number(params.get("year"));
