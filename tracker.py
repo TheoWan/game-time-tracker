@@ -111,7 +111,7 @@ def fetch_val_matches(player: dict, history: dict):
             new_in_batch += 1
             added_total += 1
 
-        if hit_older_year or len(batch) < page_size or new_in_batch == 0:
+        if hit_older_year or len(batch) < page_size:
             break
 
         start += page_size
