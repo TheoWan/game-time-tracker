@@ -208,5 +208,14 @@
     "lol_platform": "na1",
     "val_region": "na",
     "opgg_region": "na"
+  },
+  {
+    "display_name": "MooCop",
+    "riot_name": "moocop",
+    "riot_tag": "NA1",
+    "lol_routing": "americas",
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
   }
 ]
