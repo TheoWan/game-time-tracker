@@ -4,6 +4,17 @@ on:
   schedule:
     - cron: '0 */6 * * *'
   workflow_dispatch:
+    inputs:
+      year:
+        description: 'Start year to fetch (leave blank for current year, e.g. 2026)'
+        required: false
+        default: ''
+        type: string
+      backfill:
+        description: 'Deep backfill (keep paging Valorant even after hitting saved matches)'
+        required: false
+        default: false
+        type: boolean
   push:
     paths:
       - 'players.json'
@@ -37,7 +48,15 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           OSU_CLIENT_ID: ${{ secrets.OSU_CLIENT_ID }}
           OSU_CLIENT_SECRET: ${{ secrets.OSU_CLIENT_SECRET }}
-        run: python tracker.py --post
+        run: |
+          ARGS="--post"
+          if [ -n "${{ inputs.year }}" ]; then
+            ARGS="$ARGS --year ${{ inputs.year }}"
+          fi
+          if [ "${{ inputs.backfill }}" = "true" ]; then
+            ARGS="$ARGS --backfill"
+          fi
+          python tracker.py $ARGS
 
       - name: Commit updated data
         run: |
