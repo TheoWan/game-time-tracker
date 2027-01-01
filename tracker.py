@@ -816,7 +816,9 @@ def clamp_text(text: str, limit: int) -> str:
     return text[: max(0, limit - 3)] + "..."
 
 
-def trim_embeds_for_discord(embeds: list[dict], max_total_chars: int = 5800) -> list[dict]:
+def chunk_embeds_for_discord(
+    embeds: list[dict], max_embeds: int = 10, max_total_chars: int = 5800
+) -> list[list[dict]]:
     def embed_char_len(e: dict) -> int:
         total = len(e.get("title", "")) + len(e.get("description", ""))
         footer = e.get("footer")
@@ -826,18 +828,25 @@ def trim_embeds_for_discord(embeds: list[dict], max_total_chars: int = 5800) -> 
             total += len(f.get("name", "")) + len(f.get("value", ""))
         return total
 
-    trimmed = []
+    batches = []
+    current = []
     running = 0
+
     for e in embeds:
         copy_e = dict(e)
         if "description" in copy_e and isinstance(copy_e["description"], str):
             copy_e["description"] = clamp_text(copy_e["description"], 4096)
         cost = embed_char_len(copy_e)
-        if running + cost > max_total_chars and trimmed:
-            break
-        trimmed.append(copy_e)
+        if current and (len(current) >= max_embeds or running + cost > max_total_chars):
+            batches.append(current)
+            current = []
+            running = 0
+        current.append(copy_e)
         running += cost
-    return trimmed
+
+    if current:
+        batches.append(current)
+    return batches
 
 
 def build_summary_and_embeds(players: list[dict], history: dict, target_year: int | None = None):
@@ -1235,8 +1244,6 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             for s in ranked_players
         ],
     }
-    if len(embeds) > 10:
-        embeds = embeds[:9] + [embeds[-1]]
     return summary, embeds
 
 
@@ -1311,7 +1318,6 @@ def main():
 
     if args.post and DISCORD_WEBHOOK_URL:
         post_embeds = embeds
-        awards_embed = None
         if args.only_player:
             target = args.only_player.strip().lower()
             header = embeds[:1]
@@ -1326,24 +1332,16 @@ def main():
             else:
                 print(f"[Discord] No embed matched --only-player={args.only_player!r}; skipping post.", flush=True)
                 return
-        elif len(embeds) > 1 and "Weekly Awards & Duos" in embeds[-1].get("title", ""):
-            awards_embed = embeds[-1]
-            post_embeds = embeds[:-1]
 
-        post_embeds = trim_embeds_for_discord(post_embeds)
-        resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": post_embeds}, timeout=15)
-        if not resp.ok:
-            print(f"[Discord] {resp.status_code} response: {resp.text}", flush=True)
-        resp.raise_for_status()
-        print(f"Posted {len(post_embeds)} embeds to Discord.", flush=True)
-
-        if awards_embed:
-            time.sleep(1)
-            resp2 = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": [awards_embed]}, timeout=15)
-            if not resp2.ok:
-                print(f"[Discord] {resp2.status_code} awards response: {resp2.text}", flush=True)
-            resp2.raise_for_status()
-            print("Posted Weekly Awards & Duos embed to Discord.", flush=True)
+        batches = chunk_embeds_for_discord(post_embeds)
+        for i, batch in enumerate(batches):
+            if i > 0:
+                time.sleep(1)
+            resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": batch}, timeout=15)
+            if not resp.ok:
+                print(f"[Discord] {resp.status_code} response: {resp.text}", flush=True)
+            resp.raise_for_status()
+        print(f"Posted {len(post_embeds)} embeds across {len(batches)} message(s) to Discord.", flush=True)
 
 
 if __name__ == "__main__":
