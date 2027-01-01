@@ -1,4 +1,8 @@
 const SUMMARY_URL = "https://theowan.github.io/game-time-tracker/summary.json";
+const GITHUB_REPO = "theowan/game-time-tracker";
+
+const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0)));
+const toB64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 
 function hexToBytes(hex) {
   const bytes = new Uint8Array(hex.length / 2);
@@ -32,6 +36,64 @@ export default {
 
     const cmd = body.data?.name;
     const opts = Object.fromEntries((body.data?.options || []).map(o => [o.name, o.value]));
+
+    if (cmd === "addplayer") {
+      const displayName = (opts.name || "").trim();
+      const riotId = (opts.riot_id || "").trim();
+      if (!riotId.includes("#")) {
+        return jsonResp({ type: 4, data: { content: "Use the format `Name#Tag` (e.g., `racks99#NA1`).", flags: 64 } });
+      }
+      const [riotName, riotTag] = riotId.split("#").map(s => s.trim());
+      const ghUrl = `https://api.github.com/repos/${GITHUB_REPO}/contents/players.json`;
+      const ghHeaders = {
+        "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "game-time-tracker-bot",
+      };
+
+      const fileRes = await fetch(ghUrl, { headers: ghHeaders });
+      if (!fileRes.ok) {
+        return jsonResp({ type: 4, data: { content: "Failed to read `players.json` from GitHub.", flags: 64 } });
+      }
+      const fileData = await fileRes.json();
+      const players = JSON.parse(fromB64(fileData.content));
+
+      const exists = players.some(
+        p => p.riot_name.toLowerCase() === riotName.toLowerCase() && p.riot_tag.toLowerCase() === riotTag.toLowerCase()
+      );
+      if (exists) {
+        return jsonResp({ type: 4, data: { content: `**${riotName}#${riotTag}** is already being tracked!`, flags: 64 } });
+      }
+
+      players.push({
+        display_name: displayName,
+        riot_name: riotName,
+        riot_tag: riotTag,
+        lol_routing: "americas",
+        lol_platform: "na1",
+        val_region: "na",
+        opgg_region: "na",
+      });
+
+      const putRes = await fetch(ghUrl, {
+        method: "PUT",
+        headers: { ...ghHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: `Add ${displayName} (${riotName}#${riotTag}) via Discord`,
+          content: toB64(JSON.stringify(players, null, 2) + "\n"),
+          sha: fileData.sha,
+        }),
+      });
+      if (!putRes.ok) {
+        return jsonResp({ type: 4, data: { content: "Failed to save to GitHub.", flags: 64 } });
+      }
+
+      return jsonResp({
+        type: 4,
+        data: { content: `✅ Added **${displayName}** (\`${riotName}#${riotTag}\`)! Syncing now — their stats will be live in a couple of minutes.` }
+      });
+    }
+
     const summary = await fetch(`${SUMMARY_URL}?t=${Date.now()}`).then(r => r.json());
 
     if (cmd === "leaderboard") {
