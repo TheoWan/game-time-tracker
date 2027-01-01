@@ -421,6 +421,109 @@ def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: b
         print(f"[VAL] Added {added_total} new matches for {key}.", flush=True)
 
 
+def fetch_val_stored_matches(player: dict, history: dict, target_year: int):
+    """Backfill older cached Valorant matches via HenrikDev stored-matches."""
+    if not HENRIK_API_KEY:
+        return
+    key = f"{player['riot_name']}#{player['riot_tag']}"
+    region = player.get("val_region", "na")
+    headers = {"Authorization": HENRIK_API_KEY}
+
+    year_start_ts = int(datetime(target_year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    page = 1
+    page_size = 50
+    added_total = 0
+
+    while page <= 20:
+        url = (
+            f"https://api.henrikdev.xyz/valorant/v1/stored-matches/"
+            f"{region}/{quote(player['riot_name'])}/{quote(player['riot_tag'])}"
+            f"?page={page}&size={page_size}"
+        )
+        resp = val_get(url, headers=headers)
+        if resp.status_code != 200:
+            if page == 1:
+                print(f"[VAL Stored] Lookup failed for {key}: {resp.status_code}", flush=True)
+            break
+
+        batch = resp.json().get("data", [])
+        if not batch:
+            break
+
+        hit_older_year = False
+        for match in batch:
+            meta = match.get("meta", {})
+            mid = meta.get("id")
+            if not mid:
+                continue
+
+            started_str = meta.get("started_at")
+            if not started_str:
+                continue
+            start_ts = int(datetime.fromisoformat(started_str.replace("Z", "+00:00")).timestamp())
+
+            if start_ts < year_start_ts:
+                hit_older_year = True
+                continue
+
+            entry_key = f"{key}:valorant:{mid}"
+            if entry_key in history["matches"]:
+                continue
+
+            mode = str(meta.get("mode", "")).lower()
+            is_ranked = mode == "competitive"
+
+            p_stats = match.get("stats", {})
+            team_name = str(p_stats.get("team", "")).lower()
+            char_obj = p_stats.get("character")
+            champ = char_obj.get("name") if isinstance(char_obj, dict) else char_obj
+            kills = int(p_stats.get("kills", 0))
+            deaths = int(p_stats.get("deaths", 0))
+            assists = int(p_stats.get("assists", 0))
+
+            teams = match.get("teams", {})
+            red_rounds = int(teams.get("red") or 0)
+            blue_rounds = int(teams.get("blue") or 0)
+            total_rounds = red_rounds + blue_rounds
+
+            won = None
+            if team_name == "red" and red_rounds != blue_rounds:
+                won = red_rounds > blue_rounds
+            elif team_name == "blue" and red_rounds != blue_rounds:
+                won = blue_rounds > red_rounds
+
+            # stored-matches omits exact duration; estimate ~95s/round
+            if total_rounds > 0:
+                duration = total_rounds * 95
+            elif "deathmatch" in mode or "escalation" in mode:
+                duration = 480
+            else:
+                duration = 1800
+
+            history["matches"][entry_key] = {
+                "player": key,
+                "game": "valorant",
+                "started_at": start_ts,
+                "duration_sec": duration,
+                "ranked": is_ranked,
+                "won": won,
+                "champ": champ,
+                "kills": kills,
+                "deaths": deaths,
+                "assists": assists,
+            }
+            added_total += 1
+
+        if hit_older_year or len(batch) < page_size:
+            break
+
+        page += 1
+        time.sleep(2.5)
+
+    if added_total:
+        print(f"[VAL Stored] Added {added_total} cached matches for {key}.", flush=True)
+
+
 def calc_streak(ranked_results: list[tuple[int, bool]]) -> str:
     if not ranked_results:
         return ""
@@ -806,6 +909,8 @@ def main():
     for p in players:
         fetch_lol_matches(p, history, target_year)
         fetch_val_matches(p, history, target_year, backfill=args.backfill)
+        if args.backfill:
+            fetch_val_stored_matches(p, history, target_year)
         fetch_lol_rank(p, history)
         fetch_val_rank(p, history)
         fetch_osu_stats(p, history, osu_token)
