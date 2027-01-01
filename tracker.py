@@ -1090,17 +1090,29 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--post", action="store_true", help="Post yearly tracker to Discord")
     parser.add_argument("--year", type=int, default=None, help="Start year to fetch (default: current year)")
-    parser.add_argument("--backfill", action="store_true", help="Keep paging Valorant and repair missing fields")
+    parser.add_argument("--backfill", action="store_true", help="Backfill new/unbackfilled players for target year")
+    parser.add_argument("--force-backfill", action="store_true", help="Force full backfill even for already-backfilled players")
     parser.add_argument("--only-player", type=str, default=None, help="Only fetch and post this player")
     args = parser.parse_args()
 
     now_local = datetime.now(LOCAL_TZ)
     target_year = args.year or now_local.year
-    print(f"Running tracker for year >= {target_year} (backfill={args.backfill})...", flush=True)
+    print(f"Running tracker for year >= {target_year} (backfill={args.backfill}, force={args.force_backfill})...", flush=True)
 
     players = load_json(PLAYERS_FILE, [])
     history = load_json(HISTORY_FILE, {"puuids": {}, "matches": {}, "ranks": {}, "osu_state": {}})
     osu_token = get_osu_token()
+
+    backfilled = set(history.get("backfilled", []))
+    # One-time seed: mark players who already have data in history.json as backfilled for target_year
+    if "backfilled" not in history:
+        existing_match_players = {m.get("player") for m in history.get("matches", {}).values()}
+        existing_puuids = set(history.get("puuids", {}).keys())
+        for p in players:
+            k = f"{p['riot_name']}#{p['riot_tag']}"
+            if k in existing_match_players or k in existing_puuids:
+                backfilled.add(f"{target_year}:{k}")
+        history["backfilled"] = sorted(backfilled)
 
     fetch_players = players
     if args.only_player:
@@ -1115,16 +1127,26 @@ def main():
         print(f"[Tracker] Fetching only {args.only_player} ({len(fetch_players)} account(s))...", flush=True)
 
     for p in fetch_players:
-        fetch_lol_matches(p, history, target_year, backfill=args.backfill)
-        fetch_val_matches(p, history, target_year, backfill=args.backfill)
-        if args.backfill:
-            fetch_val_stored_matches(p, history, target_year, backfill=args.backfill)
+        key = f"{p['riot_name']}#{p['riot_tag']}"
+        bf_key = f"{target_year}:{key}"
+        needs_bf = args.force_backfill or (bf_key not in backfilled)
+
+        if needs_bf:
+            print(f"[Tracker] Running initial/full backfill for {key} ({target_year})...", flush=True)
+
+        fetch_lol_matches(p, history, target_year, backfill=needs_bf)
+        fetch_val_matches(p, history, target_year, backfill=needs_bf)
+        if needs_bf:
+            fetch_val_stored_matches(p, history, target_year, backfill=True)
+            backfilled.add(bf_key)
+            history["backfilled"] = sorted(backfilled)
+
         fetch_lol_rank(p, history)
         fetch_val_rank(p, history)
         fetch_osu_stats(p, history, osu_token)
         save_json(HISTORY_FILE, history)
 
-    if args.backfill and target_year < now_local.year:
+    if (args.backfill or args.force_backfill) and target_year < now_local.year:
         backfill_lol_queue_ids(fetch_players, history, target_year)
         save_json(HISTORY_FILE, history)
 
