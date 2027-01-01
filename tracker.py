@@ -12,6 +12,7 @@ import requests
 RIOT_API_KEY = os.getenv("RIOT_API_KEY", "").strip()
 HENRIK_API_KEY = os.getenv("HENRIK_API_KEY", "").strip()
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
+DASHBOARD_URL = "https://theowan.github.io/game-time-tracker/"
 
 PLAYERS_FILE = "players.json"
 HISTORY_FILE = "history.json"
@@ -550,6 +551,8 @@ def post_leaderboard(players: list[dict], history: dict):
             "text": f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}"
         },
     }
+    if DASHBOARD_URL.startswith("http"):
+        embed["url"] = DASHBOARD_URL
 
     resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": [embed]}, timeout=15)
     resp.raise_for_status()
