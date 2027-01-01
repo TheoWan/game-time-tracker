@@ -297,7 +297,16 @@ def calc_streak(ranked_results: list[tuple[int, bool]]) -> str:
             break
     if streak < 2:
         return ""
-    return f" • 🔥 {streak}W streak" if last_win else f" • ❄️ {streak}L streak"
+    return f" • 🔥 {streak}W" if last_win else f" • ❄️ {streak}L"
+
+
+def fmt_wr(wins: int, losses: int, results: list[tuple[int, bool]]) -> str:
+    decided = wins + losses
+    if decided == 0:
+        return "`N/A`"
+    wr = (wins / decided) * 100
+    streak_str = calc_streak(results)
+    return f"`{wr:.1f}%` ({wins}W - {losses}L){streak_str}"
 
 
 def calc_clean_day_streak(daily_secs: dict, today_date, year_start_date) -> int:
@@ -368,9 +377,12 @@ def post_leaderboard(players: list[dict], history: dict):
                 "today_wins": 0,
                 "today_losses": 0,
                 "week_sec": 0,
-                "ranked_wins": 0,
-                "ranked_losses": 0,
-                "ranked_results": [],
+                "lol_ranked_wins": 0,
+                "lol_ranked_losses": 0,
+                "lol_ranked_results": [],
+                "val_ranked_wins": 0,
+                "val_ranked_losses": 0,
+                "val_ranked_results": [],
                 "daily_secs": defaultdict(int),
                 "lol_champs": {},
                 "val_agents": {},
@@ -414,11 +426,18 @@ def post_leaderboard(players: list[dict], history: dict):
                 a["val_games"] += 1
 
             if is_ranked and won is not None:
-                if won:
-                    s["ranked_wins"] += 1
-                else:
-                    s["ranked_losses"] += 1
-                s["ranked_results"].append((start_ts, won))
+                if m["game"] == "lol":
+                    if won:
+                        s["lol_ranked_wins"] += 1
+                    else:
+                        s["lol_ranked_losses"] += 1
+                    s["lol_ranked_results"].append((start_ts, won))
+                elif m["game"] == "valorant":
+                    if won:
+                        s["val_ranked_wins"] += 1
+                    else:
+                        s["val_ranked_losses"] += 1
+                    s["val_ranked_results"].append((start_ts, won))
 
             champ = m.get("champ")
             if champ:
@@ -466,13 +485,12 @@ def post_leaderboard(players: list[dict], history: dict):
         else:
             today_str = "`0h 00m` (Rest day)"
 
-        decided = s["ranked_wins"] + s["ranked_losses"]
-        streak_str = calc_streak(s["ranked_results"])
-        if decided > 0:
-            wr = (s["ranked_wins"] / decided) * 100
-            wr_str = f"`{wr:.1f}%` ({s['ranked_wins']}W - {s['ranked_losses']}L){streak_str}"
-        else:
-            wr_str = "`N/A`"
+        lol_wr_str = fmt_wr(s["lol_ranked_wins"], s["lol_ranked_losses"], s["lol_ranked_results"])
+        val_wr_str = fmt_wr(s["val_ranked_wins"], s["val_ranked_losses"], s["val_ranked_results"])
+        wr_parts = [f"🏆 **LoL Ranked WR:** {lol_wr_str}"]
+        if s["val_games"] > 0 or (s["val_ranked_wins"] + s["val_ranked_losses"]) > 0:
+            wr_parts.append(f"🎯 **Val Comp WR:** {val_wr_str}")
+        wr_line = " • ".join(wr_parts)
 
         top_parts = [
             p for p in [
@@ -498,7 +516,7 @@ def post_leaderboard(players: list[dict], history: dict):
                 f"### {s['name']} — `{fmt_duration(total_sec)}` YTD (`{fmt_duration(avg_per_day)}`/day)\n"
                 f"> {pace_status} • 🧼 **Clean Streak:** `{clean_streak} {clean_label}`\n"
                 f"> **Today:** {today_str} • **Last 7 Days:** `{fmt_duration(s['week_sec'])}`\n"
-                f"> 🏆 **Ranked WR:** {wr_str}\n"
+                f"> {wr_line}\n"
                 f"> **League of Legends:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])}) • "
                 f"**Valorant:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})\n"
                 f"> **{year} Budget Left:** `{fmt_duration(annual_left_sec)}` / `{days_in_year}h`"
@@ -507,7 +525,7 @@ def post_leaderboard(players: list[dict], history: dict):
         else:
             block = (
                 f"### {s['name']} — `{fmt_duration(total_sec)}` YTD\n"
-                f"> 🏆 **Ranked WR:** {wr_str}\n"
+                f"> {wr_line}\n"
                 f"> **Today:** {today_str} • **Last 7 Days:** `{fmt_duration(s['week_sec'])}`\n"
                 f"> **League of Legends:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])}) • "
                 f"**Valorant:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})"
