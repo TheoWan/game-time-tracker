@@ -106,6 +106,18 @@ export default {
     const body = JSON.parse(rawBody);
     if (body.type === 1) return jsonResp({ type: 1 }); // Discord PING
 
+    // Dynamic autocomplete for /stats and /last
+    if (body.type === 4) {
+      const focused = (body.data?.options?.find(o => o.focused)?.value || "").toLowerCase();
+      const summary = await fetch(`${SUMMARY_URL}?t=${Date.now()}`).then(r => r.json());
+      const choices = Object.values(summary.players || {})
+        .map(p => p.name)
+        .filter(name => name.toLowerCase().includes(focused))
+        .slice(0, 25)
+        .map(name => ({ name, value: name }));
+      return jsonResp({ type: 8, data: { choices } });
+    }
+
     // Button click -> open popup modal
     if (body.type === 3 && body.data?.custom_id === "open_bet_modal") {
       return jsonResp({
