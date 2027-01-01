@@ -586,6 +586,38 @@ def build_profile_links(
         links.append(f"[osu!](https://osu.ppy.sh/users/{osu_id})")
     return " | ".join(links)
 
+def backfill_lol_queue_ids(players: list[dict], history: dict, target_year: int):
+    if not RIOT_API_KEY:
+        return
+    year_start_ts = int(datetime(target_year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    year_end_ts = int(datetime(target_year + 1, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    routing_by_key = {
+        f"{p['riot_name']}#{p['riot_tag']}": p.get("lol_routing", "americas")
+        for p in players
+    }
+    headers = {"X-Riot-Token": RIOT_API_KEY}
+    updated = 0
+
+    for entry_key, m in history.get("matches", {}).items():
+        if m.get("game") != "lol" or "queue_id" in m:
+            continue
+        ts = int(m.get("started_at", 0))
+        if not (year_start_ts <= ts < year_end_ts):
+            continue
+        parts = entry_key.split(":")
+        if len(parts) < 3:
+            continue
+        acc_key, mid = parts[0], parts[-1]
+        routing = routing_by_key.get(acc_key, "americas")
+        resp = riot_get(f"https://{routing}.api.riotgames.com/lol/match/v5/matches/{mid}", headers=headers)
+        if resp.status_code == 200:
+            qid = resp.json().get("info", {}).get("queueId")
+            m["queue_id"] = qid
+            m["ranked"] = qid in LOL_RANKED_QUEUES
+            updated += 1
+        time.sleep(1.25)
+
+    print(f"[LoL] Backfilled queue_id on {updated} matches for {target_year}.", flush=True)
 
 def build_summary_and_embeds(players: list[dict], history: dict, target_year: int | None = None):
     now_local = datetime.now(LOCAL_TZ)
@@ -937,6 +969,8 @@ def main():
         fetch_val_matches(p, history, target_year, backfill=args.backfill)
         if args.backfill:
             fetch_val_stored_matches(p, history, target_year)
+            if target_year == 2026:
+                backfill_lol_queue_ids(players, history, target_year)
         fetch_lol_rank(p, history)
         fetch_val_rank(p, history)
         fetch_osu_stats(p, history, osu_token)
