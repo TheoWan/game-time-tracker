@@ -15,6 +15,11 @@ on:
         required: false
         default: false
         type: boolean
+      skip_fetch:
+        description: 'Skip API data pull (fast test for summary + commit/push)'
+        required: false
+        default: false
+        type: boolean
   push:
     paths:
       - 'players.json'
@@ -44,6 +49,7 @@ jobs:
         run: pip install requests
 
       - name: Run tracker
+        if: inputs.skip_fetch != true
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
           HENRIK_API_KEY: ${{ secrets.HENRIK_API_KEY }}
@@ -99,6 +105,25 @@ jobs:
             fi
           fi
           python tracker.py "${ARGS[@]}"
+
+      - name: Rebuild summary only (skip_fetch test)
+        if: inputs.skip_fetch == true
+        env:
+          INPUT_YEAR: ${{ inputs.year }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import tracker
+
+          year_env = os.getenv("INPUT_YEAR", "").strip()
+          target_year = int(year_env) if year_env.isdigit() else None
+
+          players = tracker.load_json(tracker.PLAYERS_FILE, [])
+          history = tracker.load_json(tracker.HISTORY_FILE, {"puuids": {}, "matches": {}, "ranks": {}, "osu_state": {}})
+          summary, _ = tracker.build_summary_and_embeds(players, history, target_year=target_year)
+          tracker.save_json(tracker.SUMMARY_FILE, summary)
+          PY
 
       - name: Commit updated data
         env:
@@ -188,3 +213,13 @@ jobs:
 
           echo "Failed to push after retries."
           exit 1
+
+      - name: Backup data artifact on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tracker-data-backup
+          path: |
+            history.json
+            summary.json
+          retention-days: 7
