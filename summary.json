@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 02:12 AM CST",
+  "updated_at": "2027-01-01 02:18 AM CST",
   "year": 2027,
   "dashboard_url": "https://theowan.github.io/game-time-tracker/",
   "players": {
@@ -169,6 +169,57 @@
       "val_wr": "N/A",
       "bet": "",
       "last_match": null
+    },
+    "mikla": {
+      "name": "Mikla",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "last_match": null
+    },
+    "thien": {
+      "name": "Thien",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "last_match": null
+    },
+    "aaron": {
+      "name": "Aaron",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "last_match": null
     }
   },
   "leaderboard": [
@@ -204,6 +255,21 @@
     },
     {
       "name": "Kevin",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Mikla",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Thien",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Aaron",
       "ytd": "0h 00m",
       "week": "0h 00m"
     }
