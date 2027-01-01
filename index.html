@@ -18,8 +18,10 @@
       --red-soft: rgba(239, 68, 68, 0.16);
       --blue: #3b82f6;
       --blue-soft: rgba(59, 130, 246, 0.16);
+      --purple-soft: rgba(168, 85, 247, 0.16);
       --lol: #38bdf8;
       --val: #fb7185;
+      --tft: #a855f7;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -205,6 +207,7 @@
     .badge-green { background: var(--green-soft); color: var(--green); }
     .badge-red { background: var(--red-soft); color: var(--red); }
     .badge-blue { background: var(--blue-soft); color: var(--blue); }
+    .badge-purple { background: var(--purple-soft); color: var(--tft); }
 
     .mini-grid {
       display: grid;
@@ -229,6 +232,7 @@
     }
     .split-lol { background: var(--lol); }
     .split-val { background: var(--val); }
+    .split-tft { background: var(--tft); }
     .split-labels {
       display: flex;
       justify-content: space-between;
@@ -287,6 +291,7 @@
     }
     .bar-lol { background: var(--lol); width: 100%; }
     .bar-val { background: var(--val); width: 100%; }
+    .bar-tft { background: var(--tft); width: 100%; }
     .bar-lbl { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
     .bar-val-lbl { font-size: 0.7rem; color: var(--muted); }
 
@@ -300,6 +305,7 @@
     .loss-pill { color: var(--red); font-weight: 700; }
     .game-lol { color: var(--lol); font-weight: 600; }
     .game-val { color: var(--val); font-weight: 600; }
+    .game-tft { color: var(--tft); font-weight: 600; }
 
     .empty-state {
       text-align: center;
@@ -478,10 +484,12 @@
             name: owner,
             lolSec: 0, lolGames: 0,
             valSec: 0, valGames: 0,
+            tftSec: 0, tftGames: 0,
             todaySec: 0, todayWins: 0, todayLosses: 0,
             weekSec: 0,
             lolRankedWins: 0, lolRankedLosses: 0, lolRankedResults: [],
             valRankedWins: 0, valRankedLosses: 0, valRankedResults: [],
+            tftRankedWins: 0, tftRankedLosses: 0, tftRankedResults: [],
             dailySecs: {},
             betSec: 0,
             betDailySecs: {},
@@ -495,6 +503,7 @@
           opgg_region: p.opgg_region || "na",
           lolSec: 0, lolGames: 0,
           valSec: 0, valGames: 0,
+          tftSec: 0, tftGames: 0,
         };
       }
 
@@ -528,6 +537,9 @@
         } else if (m.game === "valorant") {
           s.valSec += dur; s.valGames++;
           a.valSec += dur; a.valGames++;
+        } else if (m.game === "tft") {
+          s.tftSec += dur; s.tftGames++;
+          a.tftSec += dur; a.tftGames++;
         }
 
         if (isRanked && typeof m.won === "boolean") {
@@ -539,10 +551,14 @@
             if (m.won) s.valRankedWins++;
             else s.valRankedLosses++;
             s.valRankedResults.push({ ts: m.started_at, won: m.won });
+          } else if (m.game === "tft") {
+            if (m.won) s.tftRankedWins++;
+            else s.tftRankedLosses++;
+            s.tftRankedResults.push({ ts: m.started_at, won: m.won });
           }
         }
 
-        if (m.champ) {
+        if (m.champ && (m.game === "lol" || m.game === "valorant")) {
           const bucket = m.game === "lol" ? s.lolChamps : s.valAgents;
           if (!bucket[m.champ]) {
             bucket[m.champ] = { games: 0, wins: 0, losses: 0, kills: 0, deaths: 0, assists: 0 };
@@ -572,7 +588,7 @@
 
       return {
         year, todayStr, currentYear, daysInYear, daysElapsed,
-        players: Object.values(stats).sort((a, b) => (b.lolSec + b.valSec) - (a.lolSec + a.valSec)),
+        players: Object.values(stats).sort((a, b) => (b.lolSec + b.valSec + b.tftSec) - (a.lolSec + a.valSec + a.tftSec)),
         yearMatches,
       };
     }
@@ -746,26 +762,29 @@
         const [yy, mm, dd] = m.dateStr.split("-").map(Number);
         const dow = (new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay() + 6) % 7;
         const weekKey = addDaysUTC(m.dateStr, -dow);
-        if (!weeklyBuckets[weekKey]) weeklyBuckets[weekKey] = { lol: 0, val: 0 };
+        if (!weeklyBuckets[weekKey]) weeklyBuckets[weekKey] = { lol: 0, val: 0, tft: 0 };
         if (m.game === "lol") weeklyBuckets[weekKey].lol += Number(m.duration_sec || 0);
+        else if (m.game === "tft") weeklyBuckets[weekKey].tft += Number(m.duration_sec || 0);
         else weeklyBuckets[weekKey].val += Number(m.duration_sec || 0);
       }
 
       const keys = Object.keys(weeklyBuckets).sort().slice(-12);
       if (!keys.length) return "";
-      const maxSec = Math.max(3600, ...keys.map(k => weeklyBuckets[k].lol + weeklyBuckets[k].val));
+      const maxSec = Math.max(3600, ...keys.map(k => weeklyBuckets[k].lol + weeklyBuckets[k].val + weeklyBuckets[k].tft));
 
       const cols = keys.map(k => {
         const b = weeklyBuckets[k];
-        const total = b.lol + b.val;
+        const total = b.lol + b.val + b.tft;
         const totalPct = Math.max(4, Math.round((total / maxSec) * 100));
         const lolPct = total > 0 ? Math.round((b.lol / total) * 100) : 0;
-        const valPct = 100 - lolPct;
+        const tftPct = total > 0 ? Math.round((b.tft / total) * 100) : 0;
+        const valPct = Math.max(0, 100 - lolPct - tftPct);
         return `
-          <div class="bar-col" title="Week of ${k}: ${fmtDuration(total)} (LoL ${fmtDuration(b.lol)} / Val ${fmtDuration(b.val)})">
+          <div class="bar-col" title="Week of ${k}: ${fmtDuration(total)} (LoL ${fmtDuration(b.lol)} / Val ${fmtDuration(b.val)} / TFT ${fmtDuration(b.tft)})">
             <div class="bar-val-lbl">${(total / 3600).toFixed(1)}h</div>
             <div class="bar-stack" style="height:${totalPct}%;">
               <div class="bar-lol" style="height:${lolPct}%;"></div>
+              <div class="bar-tft" style="height:${tftPct}%;"></div>
               <div class="bar-val" style="height:${valPct}%;"></div>
             </div>
             <div class="bar-lbl">${k.slice(5)}</div>
@@ -779,6 +798,7 @@
             <span>Weekly Play Time — ${esc(label)} (Last ${keys.length} Weeks)</span>
             <span style="font-size:0.78rem; font-weight:400;">
               <span style="color:var(--lol);">■</span> LoL &nbsp;
+              <span style="color:var(--tft);">■</span> TFT &nbsp;
               <span style="color:var(--val);">■</span> Valorant
             </span>
           </div>
@@ -797,11 +817,17 @@
       }
 
       const isAllPlayers = selectedPlayer === "ALL";
-      const gameLabel = selectedGame === "lol" ? "League of Legends" : selectedGame === "valorant" ? "Valorant" : "";
+      const gameLabel = selectedGame === "lol"
+        ? "League of Legends"
+        : selectedGame === "valorant"
+          ? "Valorant"
+          : selectedGame === "tft"
+            ? "TFT"
+            : "";
 
       let visiblePlayers = isAllPlayers ? players : players.filter(p => p.name === selectedPlayer);
       if (isAllPlayers && selectedGame !== "ALL") {
-        visiblePlayers = visiblePlayers.filter(p => (p.lolGames + p.valGames) > 0);
+        visiblePlayers = visiblePlayers.filter(p => (p.lolGames + p.valGames + p.tftGames) > 0);
       }
 
       const visibleNames = new Set(visiblePlayers.map(p => p.name));
@@ -828,6 +854,7 @@
             <select id="gameSelect" aria-label="Select Game">
               <option value="ALL" ${selectedGame === "ALL" ? "selected" : ""}>All Games</option>
               <option value="lol" ${selectedGame === "lol" ? "selected" : ""}>League of Legends</option>
+              <option value="tft" ${selectedGame === "tft" ? "selected" : ""}>TFT</option>
               <option value="valorant" ${selectedGame === "valorant" ? "selected" : ""}>Valorant</option>
             </select>
           </div>
@@ -849,28 +876,45 @@
       } else {
         html += `<div class="players-grid">`;
         for (const p of visiblePlayers) {
-          const totalSec = p.lolSec + p.valSec;
+          const totalSec = p.lolSec + p.valSec + p.tftSec;
           const lolPct = totalSec > 0 ? Math.round((p.lolSec / totalSec) * 100) : 0;
-          const valPct = totalSec > 0 ? 100 - lolPct : 0;
+          const tftPct = totalSec > 0 ? Math.round((p.tftSec / totalSec) * 100) : 0;
+          const valPct = totalSec > 0 ? Math.max(0, 100 - lolPct - tftPct) : 0;
           const lolWrHtml = fmtWrHtml(p.lolRankedWins, p.lolRankedLosses, p.lolRankedResults);
           const valWrHtml = fmtWrHtml(p.valRankedWins, p.valRankedLosses, p.valRankedResults);
-          const showLolWr = selectedGame !== "valorant";
-          const showValWr = selectedGame !== "lol" && (p.valGames > 0 || (p.valRankedWins + p.valRankedLosses) > 0 || selectedGame === "valorant");
+          const tftWrHtml = fmtWrHtml(p.tftRankedWins, p.tftRankedLosses, p.tftRankedResults);
+          const showLolWr = selectedGame === "ALL" || selectedGame === "lol";
+          const showValWr = (selectedGame === "ALL" || selectedGame === "valorant") && (p.valGames > 0 || (p.valRankedWins + p.valRankedLosses) > 0 || selectedGame === "valorant");
+          const showTftWr = (selectedGame === "ALL" || selectedGame === "tft") && (p.tftGames > 0 || (p.tftRankedWins + p.tftRankedLosses) > 0 || selectedGame === "tft");
           const todayWL = (p.todayWins + p.todayLosses) > 0 ? ` (${p.todayWins}W-${p.todayLosses}L)` : "";
           const todayText = p.todaySec > 0 ? `${fmtDuration(p.todaySec)}${todayWL}` : "Rest day";
-          const topLol = selectedGame !== "valorant" ? calcTopPick(p.lolChamps) : null;
-          const topVal = selectedGame !== "lol" ? calcTopPick(p.valAgents) : null;
+          const topLol = (selectedGame === "ALL" || selectedGame === "lol") ? calcTopPick(p.lolChamps) : null;
+          const topVal = (selectedGame === "ALL" || selectedGame === "valorant") ? calcTopPick(p.valAgents) : null;
 
           const accRows = Object.entries(p.accounts)
-            .sort((a, b) => (b[1].lolSec + b[1].valSec) - (a[1].lolSec + a[1].valSec))
+            .sort((a, b) => (b[1].lolSec + b[1].valSec + b[1].tftSec) - (a[1].lolSec + a[1].valSec + a[1].tftSec))
             .map(([accKey, a]) => {
-              const accTotal = a.lolSec + a.valSec;
+              const accTotal = a.lolSec + a.valSec + a.tftSec;
               const r = ranksCache[accKey] || {};
               const badges = [];
-              if (r.lol && selectedGame !== "valorant") badges.push(`<span class="badge badge-blue">LoL: ${esc(r.lol)}</span>`);
-              if (r.valorant && selectedGame !== "lol") badges.push(`<span class="badge badge-red">Val: ${esc(r.valorant)}</span>`);
-              const hasLol = selectedGame !== "valorant" && (a.lolGames > 0 || Boolean(r.lol));
-              const hasVal = selectedGame !== "lol" && (a.valGames > 0 || Boolean(r.valorant));
+              if (r.lol && (selectedGame === "ALL" || selectedGame === "lol")) badges.push(`<span class="badge badge-blue">LoL: ${esc(r.lol)}</span>`);
+              if (r.tft && (selectedGame === "ALL" || selectedGame === "tft")) badges.push(`<span class="badge badge-purple">TFT: ${esc(r.tft)}</span>`);
+              if (r.valorant && (selectedGame === "ALL" || selectedGame === "valorant")) badges.push(`<span class="badge badge-red">Val: ${esc(r.valorant)}</span>`);
+              const hasLol = (selectedGame === "ALL" || selectedGame === "lol") && (a.lolGames > 0 || Boolean(r.lol));
+              const hasVal = (selectedGame === "ALL" || selectedGame === "valorant") && (a.valGames > 0 || Boolean(r.valorant));
+              const hasTft = (selectedGame === "ALL" || selectedGame === "tft") && (a.tftGames > 0 || Boolean(r.tft));
+
+              const metaParts = [];
+              if (hasLol || (!hasVal && !hasTft && selectedGame === "ALL") || selectedGame === "lol") {
+                metaParts.push(`<span>LoL: ${fmtDuration(a.lolSec)} (${fmtGames(a.lolGames)})</span>`);
+              }
+              if (hasTft || selectedGame === "tft") {
+                metaParts.push(`<span>TFT: ${fmtDuration(a.tftSec)} (${fmtGames(a.tftGames)})</span>`);
+              }
+              if (hasVal || selectedGame === "valorant") {
+                metaParts.push(`<span>Val: ${fmtDuration(a.valSec)} (${fmtGames(a.valGames)})</span>`);
+              }
+
               return `
                 <div class="account-row">
                   <div class="account-top">
@@ -879,8 +923,7 @@
                   </div>
                   <div class="account-meta">
                     ${badges.join("")}
-                    ${hasLol || (!hasVal && selectedGame !== "valorant") ? `<span>LoL: ${fmtDuration(a.lolSec)} (${fmtGames(a.lolGames)})</span>` : ""}
-                    ${hasVal || selectedGame === "valorant" ? `<span>${hasLol ? "• " : ""}Val: ${fmtDuration(a.valSec)} (${fmtGames(a.valGames)})</span>` : ""}
+                    ${metaParts.join(" • ")}
                   </div>
                 </div>
               `;
@@ -891,7 +934,7 @@
               <div class="player-header">
                 <div>
                   <div class="player-name">${esc(p.name)}</div>
-                  <div class="subtitle">${fmtDuration(totalSec)} YTD • ${fmtGames(p.lolGames + p.valGames)}</div>
+                  <div class="subtitle">${fmtDuration(totalSec)} YTD • ${fmtGames(p.lolGames + p.valGames + p.tftGames)}</div>
                 </div>
               </div>
               <div class="mini-grid">
@@ -899,6 +942,11 @@
                 <div class="mini-stat">
                   <div class="k" style="color:var(--lol);">LoL Ranked WR</div>
                   <div class="v">${lolWrHtml}</div>
+                </div>` : ""}
+                ${showTftWr ? `
+                <div class="mini-stat">
+                  <div class="k" style="color:var(--tft);">TFT Ranked Top 4</div>
+                  <div class="v">${tftWrHtml}</div>
                 </div>` : ""}
                 ${showValWr ? `
                 <div class="mini-stat">
@@ -916,11 +964,13 @@
               <div>
                 <div class="split-bar">
                   <div class="split-lol" style="width:${lolPct}%;"></div>
+                  <div class="split-tft" style="width:${tftPct}%;"></div>
                   <div class="split-val" style="width:${valPct}%;"></div>
                 </div>
                 <div class="split-labels">
-                  ${selectedGame !== "valorant" ? `<span><strong style="color:var(--lol);">LoL:</strong> ${fmtDuration(p.lolSec)} (${fmtGames(p.lolGames)})</span>` : ""}
-                  ${selectedGame !== "lol" ? `<span><strong style="color:var(--val);">Val:</strong> ${fmtDuration(p.valSec)} (${fmtGames(p.valGames)})</span>` : ""}
+                  ${(selectedGame === "ALL" || selectedGame === "lol") ? `<span><strong style="color:var(--lol);">LoL:</strong> ${fmtDuration(p.lolSec)} (${fmtGames(p.lolGames)})</span>` : ""}
+                  ${((selectedGame === "ALL" && p.tftGames > 0) || selectedGame === "tft") ? `<span><strong style="color:var(--tft);">TFT:</strong> ${fmtDuration(p.tftSec)} (${fmtGames(p.tftGames)})</span>` : ""}
+                  ${(selectedGame === "ALL" || selectedGame === "valorant") ? `<span><strong style="color:var(--val);">Val:</strong> ${fmtDuration(p.valSec)} (${fmtGames(p.valGames)})</span>` : ""}
                 </div>
               </div>
               <div class="accounts-list">${accRows}</div>
@@ -998,13 +1048,17 @@
         tbody.innerHTML = filtered.map(m => {
           const gameBadge = m.game === "lol"
             ? `<span class="game-lol">LoL${m.ranked ? " (Ranked)" : ""}</span>`
-            : `<span class="game-val">Val${m.ranked ? " (Comp)" : ""}</span>`;
+            : m.game === "tft"
+              ? `<span class="game-tft">TFT${m.ranked ? " (Ranked)" : ""}</span>`
+              : `<span class="game-val">Val${m.ranked ? " (Comp)" : ""}</span>`;
           const res = m.won === true
-            ? `<span class="win-pill">WIN</span>`
+            ? `<span class="win-pill">${m.game === "tft" ? "TOP 4" : "WIN"}</span>`
             : m.won === false
-              ? `<span class="loss-pill">LOSS</span>`
+              ? `<span class="loss-pill">${m.game === "tft" ? "BOT 4" : "LOSS"}</span>`
               : `<span style="color:var(--muted);">—</span>`;
-          const kda = m.champ != null ? `${m.kills ?? 0}/${m.deaths ?? 0}/${m.assists ?? 0}` : "—";
+          const kda = m.game === "tft"
+            ? (m.kills ? `${m.kills} elim` : "—")
+            : (m.champ != null ? `${m.kills ?? 0}/${m.deaths ?? 0}/${m.assists ?? 0}` : "—");
           return `
             <tr>
               <td>${esc(dateTimeFmt.format(new Date(m.started_at * 1000)))}</td>
