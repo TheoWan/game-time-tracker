@@ -23,6 +23,9 @@ LIMIT_PLAYER_NAME = "Theo"  # Only this player tracks the 1h/day bet
 BET_START_DATE = date(2027, 9, 25)
 BET_END_DATE = date(2028, 9, 25)
 BET_TOTAL_DAYS = (BET_END_DATE - BET_START_DATE).days  # 366 days (2028 is a leap year)
+BET_CHALLENGERS = 2
+BET_STAKE_EACH = 1000
+BET_TOTAL_STAKE = BET_CHALLENGERS * BET_STAKE_EACH
 LOL_RANKED_QUEUES = {420, 440}  # Ranked Solo/Duo, Ranked Flex
 
 
@@ -548,10 +551,12 @@ def build_summary_and_embeds(players: list[dict], history: dict):
 
         if is_limit:
             bet_budget_sec = BET_TOTAL_DAYS * DAILY_LIMIT_SEC
+            stakes_sub = f"{BET_CHALLENGERS} challengers • ${BET_STAKE_EACH:,} each"
             if today_date < BET_START_DATE:
                 days_until = (BET_START_DATE - today_date).days
-                bet_status_plain = f"Starts Sep 25, 2027 (in {days_until} days)"
+                bet_status_plain = f"Starts Sep 25, 2027 (in {days_until} days) • ±${BET_TOTAL_STAKE:,}"
                 desc_lines.append(f"⏳ **1h/day Bet:** Starts `Sep 25, 2027` (in `{days_until} days`)")
+                desc_lines.append(f"💰 **Stakes:** `±${BET_TOTAL_STAKE:,}` ({stakes_sub})")
                 embed_color = 5763719
             elif today_date < BET_END_DATE:
                 bet_days = (today_date - BET_START_DATE).days + 1
@@ -561,23 +566,28 @@ def build_summary_and_embeds(players: list[dict], history: dict):
                 if diff_sec >= 0:
                     embed_color = 5763719
                     pace = f"✅ **Under pace** (`+{fmt_duration(diff_sec)}` banked)"
+                    stake_str = f"+${BET_TOTAL_STAKE:,}"
                 else:
                     embed_color = 15548997
                     pace = f"🚨 **Over pace** (`-{fmt_duration(abs(diff_sec))}` over)"
-                bet_status_plain = f"{fmt_duration(s['bet_sec'])} played • {fmt_duration(left_sec)} left"
+                    stake_str = f"-${BET_TOTAL_STAKE:,}"
+                bet_status_plain = f"{fmt_duration(s['bet_sec'])} played • {fmt_duration(left_sec)} left • {stake_str}"
                 desc_lines.append(f"{pace} • 🧼 **Clean Streak:** `{streak}d`")
                 desc_lines.append(
                     f"**Bet (Sep 25 '27–'28):** `{fmt_duration(s['bet_sec'])}` • "
                     f"**Left:** `{fmt_duration(left_sec)}` / `{BET_TOTAL_DAYS}h`"
                 )
+                desc_lines.append(f"💰 **Stakes:** `{stake_str}` on current pace ({stakes_sub})")
             else:
                 passed = s["bet_sec"] <= bet_budget_sec
                 embed_color = 5763719 if passed else 15548997
-                bet_status_plain = f"{'Passed' if passed else 'Failed'} ({fmt_duration(s['bet_sec'])} / {BET_TOTAL_DAYS}h)"
+                stake_str = f"+${BET_TOTAL_STAKE:,}" if passed else f"-${BET_TOTAL_STAKE:,}"
+                bet_status_plain = f"{'Passed' if passed else 'Failed'} ({fmt_duration(s['bet_sec'])} / {BET_TOTAL_DAYS}h) • {stake_str}"
                 desc_lines.append(
                     f"{'✅ **Bet Passed!**' if passed else '🚨 **Bet Failed**'} — "
                     f"`{fmt_duration(s['bet_sec'])}` / `{BET_TOTAL_DAYS}h`"
                 )
+                desc_lines.append(f"💰 **Final Payout:** `{stake_str}` ({stakes_sub})")
 
         desc_lines.append(f"**Today:** {today_str} • **Last 7d:** `{fmt_duration(s['week_sec'])}`")
         desc_lines.append(" • ".join(wr_parts))
