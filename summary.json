@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 12:18 AM CST",
+  "updated_at": "2027-01-01 12:32 AM CST",
   "year": 2027,
   "dashboard_url": "https://theowan.github.io/game-time-tracker/",
   "players": {
@@ -118,14 +118,22 @@
       "ytd": "0h 00m",
       "ytd_sec": 0,
       "today": "0h 00m (Rest day)",
-      "week": "0h 00m",
+      "week": "0h 54m",
       "lol_time": "0h 00m (0 games)",
       "val_time": "0h 00m (0 games)",
       "osu_time": "0h 00m",
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "bet": "",
-      "last_match": null
+      "last_match": {
+        "game": "lol",
+        "champ": "Sion",
+        "won": true,
+        "ranked": true,
+        "duration_sec": 1623,
+        "started_at": 1798244037,
+        "kda": "9/3/19"
+      }
     }
   },
   "leaderboard": [
@@ -157,7 +165,7 @@
     {
       "name": "Jim",
       "ytd": "0h 00m",
-      "week": "0h 00m"
+      "week": "0h 54m"
     }
   ]
 }
