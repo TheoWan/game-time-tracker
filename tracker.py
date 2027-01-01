@@ -11,6 +11,8 @@ import requests
 
 RIOT_API_KEY = os.getenv("RIOT_API_KEY", "").strip()
 HENRIK_API_KEY = os.getenv("HENRIK_API_KEY", "").strip()
+OSU_CLIENT_ID = os.getenv("OSU_CLIENT_ID", "").strip()
+OSU_CLIENT_SECRET = os.getenv("OSU_CLIENT_SECRET", "").strip()
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
 DASHBOARD_URL = "https://theowan.github.io/game-time-tracker/"
 
@@ -71,15 +73,100 @@ def riot_get(url: str, headers: dict, max_retries: int = 5):
 
 
 def val_get(url: str, headers: dict, max_retries: int = 5):
-    for _ in range(max_retries):
+    for attempt in range(max_retries):
         resp = requests.get(url, headers=headers, timeout=15)
         if resp.status_code == 429:
-            retry_after = int(resp.headers.get("Retry-After", 15)) + 1
-            print(f"[VAL] Rate limited (429). Sleeping {retry_after}s...", flush=True)
-            time.sleep(retry_after)
+            reset_hdr = resp.headers.get("x-ratelimit-reset") or resp.headers.get("Retry-After")
+            try:
+                wait_sec = int(float(reset_hdr)) + 2 if reset_hdr else min(65, 20 * (attempt + 1))
+            except (TypeError, ValueError):
+                wait_sec = min(65, 20 * (attempt + 1))
+            wait_sec = max(15, min(wait_sec, 70))
+            print(f"[VAL] Rate limited (429). Sleeping {wait_sec}s...", flush=True)
+            time.sleep(wait_sec)
             continue
         return resp
     return resp
+
+
+def get_osu_token() -> str | None:
+    if not OSU_CLIENT_ID or not OSU_CLIENT_SECRET:
+        return None
+    resp = requests.post(
+        "https://osu.ppy.sh/oauth/token",
+        json={
+            "client_id": int(OSU_CLIENT_ID),
+            "client_secret": OSU_CLIENT_SECRET,
+            "grant_type": "client_credentials",
+            "scope": "public",
+        },
+        timeout=15,
+    )
+    if resp.status_code == 200:
+        return resp.json().get("access_token")
+    print(f"[osu!] OAuth token failed: {resp.status_code} | {resp.text}", flush=True)
+    return None
+
+
+def fetch_osu_stats(player: dict, history: dict, osu_token: str | None):
+    osu_id = player.get("osu_id")
+    if not osu_id or not osu_token:
+        return
+    key = f"{player['riot_name']}#{player['riot_tag']}"
+    mode = player.get("osu_mode", "osu")
+    url = f"https://osu.ppy.sh/api/v2/users/{osu_id}/{mode}?key=id"
+    resp = requests.get(
+        url,
+        headers={"Authorization": f"Bearer {osu_token}", "Accept": "application/json"},
+        timeout=15,
+    )
+    if resp.status_code != 200:
+        print(f"[osu!] Profile lookup failed for {key} (id={osu_id}): {resp.status_code}", flush=True)
+        return
+
+    data = resp.json()
+    stats = data.get("statistics", {})
+    play_time = int(stats.get("play_time", 0))
+    play_count = int(stats.get("play_count", 0))
+    pp = stats.get("pp")
+    global_rank = stats.get("global_rank")
+
+    if global_rank and pp is not None:
+        history.setdefault("ranks", {}).setdefault(key, {})["osu"] = f"#{int(global_rank):,} ({float(pp):,.0f}pp)"
+    elif pp is not None:
+        history.setdefault("ranks", {}).setdefault(key, {})["osu"] = f"{float(pp):,.0f}pp"
+
+    osu_state = history.setdefault("osu_state", {})
+    prev = osu_state.get(key)
+
+    if prev is None:
+        # First run: save baseline so lifetime hours aren't dumped into today
+        osu_state[key] = {"play_time": play_time, "play_count": play_count, "osu_id": osu_id}
+        print(f"[osu!] Baseline saved for {key} (id={osu_id}): {fmt_duration(play_time)} lifetime.", flush=True)
+        return
+
+    delta_sec = play_time - int(prev.get("play_time", play_time))
+    delta_plays = max(0, play_count - int(prev.get("play_count", play_count)))
+
+    if delta_sec > 0:
+        now_ts = int(time.time())
+        entry_key = f"{key}:osu:{now_ts}"
+        label = f"{delta_plays} plays" if delta_plays > 0 else "osu! session"
+        history["matches"][entry_key] = {
+            "player": key,
+            "game": "osu",
+            "started_at": now_ts,
+            "duration_sec": delta_sec,
+            "ranked": False,
+            "won": None,
+            "champ": label,
+            "kills": 0,
+            "deaths": 0,
+            "assists": 0,
+        }
+        print(f"[osu!] Logged +{fmt_duration(delta_sec)} ({label}) for {key}.", flush=True)
+
+    osu_state[key] = {"play_time": play_time, "play_count": play_count, "osu_id": osu_id}
 
 
 def get_lol_puuid(name: str, tag: str, routing: str) -> str | None:
@@ -326,12 +413,11 @@ def fetch_val_matches(player: dict, history: dict):
             new_in_batch += 1
             added_total += 1
 
-        # After your one-time backfill run, you can add `or new_in_batch == 0` here for faster 6h syncs
-        if hit_older_year or len(batch) < page_size:
+        if hit_older_year or len(batch) < page_size or new_in_batch == 0:
             break
 
         start += page_size
-        time.sleep(2.5)
+        time.sleep(3.5)
 
     if added_total:
         print(f"[VAL] Added {added_total} new matches for {key}.", flush=True)
@@ -384,7 +470,9 @@ def fmt_top_pick(picks: dict, label: str) -> str | None:
     return f"**{label}:** {name} ({data['games']}g{wr_part}{kda_part})"
 
 
-def build_profile_links(riot_name: str, riot_tag: str, opgg_region: str, has_lol: bool, has_val: bool) -> str:
+def build_profile_links(
+    riot_name: str, riot_tag: str, opgg_region: str, has_lol: bool, has_val: bool, osu_id=None
+) -> str:
     opgg_url = f"https://www.op.gg/summoners/{opgg_region}/{quote(riot_name)}-{quote(riot_tag)}"
     val_url = f"https://tracker.gg/valorant/profile/riot/{quote(f'{riot_name}#{riot_tag}')}/overview"
     links = []
@@ -392,6 +480,8 @@ def build_profile_links(riot_name: str, riot_tag: str, opgg_region: str, has_lol
         links.append(f"[OP.GG]({opgg_url})")
     if has_val or not has_lol:
         links.append(f"[Tracker.gg]({val_url})")
+    if osu_id:
+        links.append(f"[osu!](https://osu.ppy.sh/users/{osu_id})")
     return " | ".join(links)
 
 
@@ -416,6 +506,7 @@ def build_summary_and_embeds(players: list[dict], history: dict):
         if owner not in stats:
             stats[owner] = {
                 "name": owner, "lol_sec": 0, "lol_games": 0, "val_sec": 0, "val_games": 0,
+                "osu_sec": 0, "osu_sessions": 0,
                 "today_sec": 0, "today_wins": 0, "today_losses": 0,
                 "week_sec": 0, "week_rw": 0, "week_rl": 0,
                 "lol_rw": 0, "lol_rl": 0, "lol_res": [],
@@ -426,7 +517,9 @@ def build_summary_and_embeds(players: list[dict], history: dict):
         stats[owner]["accounts"][key] = {
             "riot_name": p["riot_name"], "riot_tag": p["riot_tag"],
             "opgg_region": p.get("opgg_region", "na"),
+            "osu_id": p.get("osu_id"),
             "lol_sec": 0, "lol_games": 0, "val_sec": 0, "val_games": 0,
+            "osu_sec": 0, "osu_sessions": 0,
         }
 
     shared_matches = defaultdict(dict)  # "game:mid" -> {owner: won}
@@ -457,7 +550,7 @@ def build_summary_and_embeds(players: list[dict], history: dict):
 
         if start_ts >= year_start_ts:
             parts = entry_key.split(":")
-            if len(parts) >= 3 and won is not None:
+            if len(parts) >= 3 and won is not None and m["game"] in {"lol", "valorant"}:
                 shared_matches[f"{m['game']}:{parts[-1]}"][owner] = won
 
             if m["game"] == "lol":
@@ -470,6 +563,11 @@ def build_summary_and_embeds(players: list[dict], history: dict):
                 s["val_games"] += 1
                 a["val_sec"] += dur
                 a["val_games"] += 1
+            elif m["game"] == "osu":
+                s["osu_sec"] += dur
+                s["osu_sessions"] += 1
+                a["osu_sec"] += dur
+                a["osu_sessions"] += 1
 
             if is_ranked and won is not None:
                 if m["game"] == "lol":
@@ -480,7 +578,7 @@ def build_summary_and_embeds(players: list[dict], history: dict):
                     s["val_res"].append((start_ts, won))
 
             champ = m.get("champ")
-            if champ:
+            if champ and m["game"] in {"lol", "valorant"}:
                 bucket = s["lol_champs"] if m["game"] == "lol" else s["val_agents"]
                 e = bucket.setdefault(
                     champ, {"games": 0, "wins": 0, "losses": 0, "kills": 0, "deaths": 0, "assists": 0}
@@ -520,7 +618,7 @@ def build_summary_and_embeds(players: list[dict], history: dict):
                     duo_stats[pair]["wins"] += 1
 
     top_duos = sorted(duo_stats.items(), key=lambda kv: kv[1]["games"], reverse=True)[:5]
-    ranked_players = sorted(stats.values(), key=lambda x: x["lol_sec"] + x["val_sec"], reverse=True)
+    ranked_players = sorted(stats.values(), key=lambda x: x["lol_sec"] + x["val_sec"] + x["osu_sec"], reverse=True)
     ranks_cache = history.get("ranks", {})
 
     embeds = [
@@ -533,7 +631,7 @@ def build_summary_and_embeds(players: list[dict], history: dict):
     summary_players = {}
 
     for s in ranked_players:
-        total_sec = s["lol_sec"] + s["val_sec"]
+        total_sec = s["lol_sec"] + s["val_sec"] + s["osu_sec"]
         is_limit = s["name"].lower() == LIMIT_PLAYER_NAME.lower()
         today_wl = f" ({s['today_wins']}W-{s['today_losses']}L)" if (s["today_wins"] + s["today_losses"]) else ""
         today_str = f"`{fmt_duration(s['today_sec'])}`{today_wl}" if s["today_sec"] > 0 else "`0h 00m` (Rest day)"
@@ -591,22 +689,38 @@ def build_summary_and_embeds(players: list[dict], history: dict):
 
         desc_lines.append(f"**Today:** {today_str} • **Last 7d:** `{fmt_duration(s['week_sec'])}`")
         desc_lines.append(" • ".join(wr_parts))
-        desc_lines.append(
-            f"**LoL:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])}) • "
-            f"**Val:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})"
-        )
+
+        time_parts = [
+            f"**LoL:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])})",
+            f"**Val:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})",
+        ]
+        if s["osu_sec"] > 0 or any(a.get("osu_id") for a in s["accounts"].values()):
+            time_parts.append(f"**osu!:** `{fmt_duration(s['osu_sec'])}`")
+        desc_lines.append(" • ".join(time_parts))
+
         if top_parts:
             desc_lines.append(" • ".join(top_parts))
 
         acc_lines = []
-        for acc_key, a in sorted(s["accounts"].items(), key=lambda x: x[1]["lol_sec"] + x[1]["val_sec"], reverse=True):
+        for acc_key, a in sorted(
+            s["accounts"].items(), key=lambda x: x[1]["lol_sec"] + x[1]["val_sec"] + x[1]["osu_sec"], reverse=True
+        ):
             r = ranks_cache.get(acc_key, {})
-            badges = [b for b in [f"LoL: {r['lol']}" if r.get("lol") else "", f"Val: {r['valorant']}" if r.get("valorant") else ""] if b]
+            badges = [
+                b for b in [
+                    f"LoL: {r['lol']}" if r.get("lol") else "",
+                    f"Val: {r['valorant']}" if r.get("valorant") else "",
+                    f"osu!: {r['osu']}" if r.get("osu") else "",
+                ] if b
+            ]
             rank_sfx = f" `[{' | '.join(badges)}]`" if badges else ""
             has_lol = a["lol_games"] > 0 or bool(r.get("lol"))
             has_val = a["val_games"] > 0 or bool(r.get("valorant"))
-            links = build_profile_links(a["riot_name"], a["riot_tag"], a["opgg_region"], has_lol, has_val)
-            acc_lines.append(f"> **{acc_key}**{rank_sfx} — `{fmt_duration(a['lol_sec'] + a['val_sec'])}` • {links}")
+            links = build_profile_links(
+                a["riot_name"], a["riot_tag"], a["opgg_region"], has_lol, has_val, a.get("osu_id")
+            )
+            acc_total = a["lol_sec"] + a["val_sec"] + a["osu_sec"]
+            acc_lines.append(f"> **{acc_key}**{rank_sfx} — `{fmt_duration(acc_total)}` • {links}")
         if acc_lines:
             desc_lines.append("\n" + "\n".join(acc_lines))
 
@@ -621,6 +735,7 @@ def build_summary_and_embeds(players: list[dict], history: dict):
             "today": today_str.replace("`", ""), "week": fmt_duration(s["week_sec"]),
             "lol_time": f"{fmt_duration(s['lol_sec'])} ({fmt_games(s['lol_games'])})",
             "val_time": f"{fmt_duration(s['val_sec'])} ({fmt_games(s['val_games'])})",
+            "osu_time": fmt_duration(s["osu_sec"]),
             "lol_wr": lol_wr.replace("`", ""), "val_wr": val_wr.replace("`", ""),
             "bet": bet_status_plain, "last_match": s["last_match"],
         }
@@ -664,7 +779,11 @@ def build_summary_and_embeds(players: list[dict], history: dict):
         "dashboard_url": DASHBOARD_URL,
         "players": summary_players,
         "leaderboard": [
-            {"name": s["name"], "ytd": fmt_duration(s["lol_sec"] + s["val_sec"]), "week": fmt_duration(s["week_sec"])}
+            {
+                "name": s["name"],
+                "ytd": fmt_duration(s["lol_sec"] + s["val_sec"] + s["osu_sec"]),
+                "week": fmt_duration(s["week_sec"]),
+            }
             for s in ranked_players
         ],
     }
@@ -677,13 +796,15 @@ def main():
     args = parser.parse_args()
 
     players = load_json(PLAYERS_FILE, [])
-    history = load_json(HISTORY_FILE, {"puuids": {}, "matches": {}, "ranks": {}})
+    history = load_json(HISTORY_FILE, {"puuids": {}, "matches": {}, "ranks": {}, "osu_state": {}})
+    osu_token = get_osu_token()
 
     for p in players:
         fetch_lol_matches(p, history)
         fetch_val_matches(p, history)
         fetch_lol_rank(p, history)
         fetch_val_rank(p, history)
+        fetch_osu_stats(p, history, osu_token)
         save_json(HISTORY_FILE, history)
 
     summary, embeds = build_summary_and_embeds(players, history)
