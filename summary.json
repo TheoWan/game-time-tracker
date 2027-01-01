@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 02:46 PM CST",
+  "updated_at": "2027-01-01 02:49 PM CST",
   "year": 2027,
   "dashboard_url": "https://theowan.github.io/game-time-tracker/?year=2027",
   "players": {
@@ -472,6 +472,25 @@
       "bet_over_days": 0,
       "bet_max_day_sec": 0,
       "last_match": null
+    },
+    "mochi": {
+      "name": "Mochi",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
+      "last_match": null
     }
   },
   "duos": [],
@@ -563,6 +582,11 @@
     },
     {
       "name": "Colin",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Mochi",
       "ytd": "0h 00m",
       "week": "0h 00m"
     }
