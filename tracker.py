@@ -244,7 +244,7 @@ def fetch_lol_matches(player: dict, history: dict):
         history["puuids"][key] = puuid
 
     now_local = datetime.now(LOCAL_TZ)
-    year_start_ts = int(datetime(now_local.year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    year_start_ts = int(datetime(2026, 1, 1, tzinfo=LOCAL_TZ).timestamp())
     headers = {"X-Riot-Token": RIOT_API_KEY}
 
     all_match_ids = []
@@ -413,7 +413,7 @@ def fetch_val_matches(player: dict, history: dict):
             new_in_batch += 1
             added_total += 1
 
-        if hit_older_year or len(batch) < page_size or new_in_batch == 0:
+        if hit_older_year or len(batch) < page_size:
             break
 
         start += page_size
