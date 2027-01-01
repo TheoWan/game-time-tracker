@@ -363,6 +363,8 @@ def fetch_lol_matches(player: dict, history: dict, target_year: int, backfill: b
 def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: bool = False):
     if not HENRIK_API_KEY:
         return
+    if player.get("val_enabled") is False:
+        return
     key = f"{player['riot_name']}#{player['riot_tag']}"
     region = player.get("val_region", "na")
     headers = {"Authorization": HENRIK_API_KEY}
@@ -477,6 +479,8 @@ def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: b
 def fetch_val_stored_matches(player: dict, history: dict, target_year: int, backfill: bool = False):
     """Backfill/repair cached Valorant matches via HenrikDev stored-matches."""
     if not HENRIK_API_KEY:
+        return
+    if player.get("val_enabled") is False:
         return
     key = f"{player['riot_name']}#{player['riot_tag']}"
     region = player.get("val_region", "na")
@@ -676,6 +680,36 @@ def build_profile_links(
     return " | ".join(links)
 
 
+def clamp_text(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return text[: max(0, limit - 3)] + "..."
+
+
+def trim_embeds_for_discord(embeds: list[dict], max_total_chars: int = 5800) -> list[dict]:
+    def embed_char_len(e: dict) -> int:
+        total = len(e.get("title", "")) + len(e.get("description", ""))
+        footer = e.get("footer")
+        if isinstance(footer, dict):
+            total += len(footer.get("text", ""))
+        for f in e.get("fields", []):
+            total += len(f.get("name", "")) + len(f.get("value", ""))
+        return total
+
+    trimmed = []
+    running = 0
+    for e in embeds:
+        copy_e = dict(e)
+        if "description" in copy_e and isinstance(copy_e["description"], str):
+            copy_e["description"] = clamp_text(copy_e["description"], 4096)
+        cost = embed_char_len(copy_e)
+        if running + cost > max_total_chars and trimmed:
+            break
+        trimmed.append(copy_e)
+        running += cost
+    return trimmed
+
+
 def build_summary_and_embeds(players: list[dict], history: dict, target_year: int | None = None):
     now_local = datetime.now(LOCAL_TZ)
     today_date = now_local.date()
@@ -843,7 +877,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
 
     embeds = [
         {
-            "title": f"📅 {year} Game Time Tracker (Day {days_elapsed}/{days_in_year})",
+            "title": clamp_text(f"📅 {year} Game Time Tracker (Day {days_elapsed}/{days_in_year})", 256),
             **({"url": DASHBOARD_URL} if DASHBOARD_URL.startswith("http") else {}),
             "color": 3447003,
         }
@@ -976,9 +1010,10 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         if acc_lines:
             desc_lines.append("\n" + "\n".join(acc_lines))
 
+        desc_text = clamp_text("\n".join(desc_lines), 4096)
         embeds.append({
-            "title": f"{s['name']} — {fmt_duration(total_sec)} YTD",
-            "description": "\n".join(desc_lines),
+            "title": clamp_text(f"{s['name']} — {fmt_duration(total_sec)} YTD", 256),
+            "description": desc_text,
             "color": embed_color,
         })
 
@@ -1021,10 +1056,10 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
 
     if group_lines:
         awards_embed = {
-            "title": f"🏅 {year} Weekly Awards & Duos (Day {days_elapsed}/{days_in_year})",
-            "description": "\n".join(group_lines),
+            "title": clamp_text(f"🏅 {year} Weekly Awards & Duos (Day {days_elapsed}/{days_in_year})", 256),
+            "description": clamp_text("\n".join(group_lines), 4096),
             "color": 15844367,
-            "footer": {"text": f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}"},
+            "footer": {"text": clamp_text(f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}", 2048)},
         }
         if DASHBOARD_URL.startswith("http"):
             awards_embed["url"] = DASHBOARD_URL
@@ -1099,7 +1134,10 @@ def main():
             else:
                 print(f"[Discord] No embed matched --only-player={args.only_player!r}; skipping post.", flush=True)
                 return
+        post_embeds = trim_embeds_for_discord(post_embeds)
         resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": post_embeds}, timeout=15)
+        if not resp.ok:
+            print(f"[Discord] {resp.status_code} response: {resp.text}", flush=True)
         resp.raise_for_status()
         print(f"Posted {len(post_embeds)} embeds to Discord.", flush=True)
 
