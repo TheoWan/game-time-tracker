@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 02:18 AM CST",
+  "updated_at": "2027-01-01 02:24 AM CST",
   "year": 2027,
   "dashboard_url": "https://theowan.github.io/game-time-tracker/",
   "players": {
@@ -220,6 +220,108 @@
       "val_wr": "N/A",
       "bet": "",
       "last_match": null
+    },
+    "zach": {
+      "name": "Zach",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "last_match": null
+    },
+    "uyen": {
+      "name": "Uyen",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "last_match": null
+    },
+    "minty": {
+      "name": "Minty",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "last_match": null
+    },
+    "pwee": {
+      "name": "Pwee",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "last_match": null
+    },
+    "unspoken": {
+      "name": "Unspoken",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "last_match": null
+    },
+    "holo": {
+      "name": "Holo",
+      "ytd": "0h 00m",
+      "ytd_sec": 0,
+      "today": "0h 00m (Rest day)",
+      "week": "0h 00m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "bet": "",
+      "last_match": null
     }
   },
   "leaderboard": [
@@ -270,6 +372,36 @@
     },
     {
       "name": "Aaron",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Zach",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Uyen",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Minty",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Pwee",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Unspoken",
+      "ytd": "0h 00m",
+      "week": "0h 00m"
+    },
+    {
+      "name": "Holo",
       "ytd": "0h 00m",
       "week": "0h 00m"
     }
