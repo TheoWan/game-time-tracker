@@ -7,7 +7,10 @@
     "racks99#NA1": "NuTi6j_Fc73pNOxX05HZCjwcTGJvEGlxaE5t94TIoWwdYbiRJWa0VHONJZF777jNPwHnr9bH06RMzQ",
     "darkstar1149#GABA": "cWhfgx9VuHHvE7-oHAhRFHTPjEla2XbC83Pl7Wlun0epGJlRfo6CbASnPmBCn10ZzA_zMfnSZx0_Qw",
     "SacredStrike#NA1": "iM7OJ4UtZTsUcLBVHnCz2r-Ms0fJKTm9T-SNi-E8COdWfAOOtZATZMQUL0htzQU4E_5AaUq_JtpncA",
-    "dialgametalclaw#BABY": "JbuctVo8MahsTsmJmkzed7_I3sPjYYDzPUFqUby7YjjnY1dITcQvCPnW-fotstUcX7CQ2ll1ieyvpg"
+    "dialgametalclaw#BABY": "JbuctVo8MahsTsmJmkzed7_I3sPjYYDzPUFqUby7YjjnY1dITcQvCPnW-fotstUcX7CQ2ll1ieyvpg",
+    "Jeem#NA1": "fgk6MqLTtsJg-XcJrsw7otCsDsfA-A7Llh6VLIIcmmDN_pbVCfoN0QCGhiX7LYRSpj-quDhC5yjk1w",
+    "forbiddentaboo#na1": "RfLiIhFRmMgGSI3_WRrD71QYDoVT7OriG9jTANSDDYS4wHxHdMHBoOe_pym7YiJumIOjf8TnG05LCw",
+    "kuromi#cutie": "cPQPU5ForpfEY83wDfjPWN44ZQR617aOVDY2eFlkJuauIQ1YjuUWBogYw6GoGjHMUvH7-Vs6aTnYLA"
   },
   "matches": {
     "China#Wan:valorant:1cd39be8-467a-4be4-b15e-67431237c83a": {
@@ -29895,6 +29898,19 @@
     "SacredStrike#NA1": {
       "lol": "Diamond III 4 LP",
       "valorant": "Diamond 1 (6 RR)"
+    },
+    "dialgametalclaw#BABY": {
+      "valorant": "Diamond 2 (41 RR)"
+    },
+    "Jeem#NA1": {
+      "lol": "Diamond II 75 LP",
+      "valorant": "Ascendant 1 (58 RR)"
+    },
+    "forbiddentaboo#na1": {
+      "lol": "Emerald III 96 LP"
+    },
+    "kuromi#cutie": {
+      "lol": "Emerald I 75 LP"
     }
   }
 }
