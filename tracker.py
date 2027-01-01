@@ -1091,7 +1091,7 @@ def main():
     parser.add_argument("--post", action="store_true", help="Post yearly tracker to Discord")
     parser.add_argument("--year", type=int, default=None, help="Start year to fetch (default: current year)")
     parser.add_argument("--backfill", action="store_true", help="Keep paging Valorant and repair missing fields")
-    parser.add_argument("--only-player", type=str, default=None, help="Only post this player's embed to Discord")
+    parser.add_argument("--only-player", type=str, default=None, help="Only fetch and post this player")
     args = parser.parse_args()
 
     now_local = datetime.now(LOCAL_TZ)
@@ -1102,7 +1102,19 @@ def main():
     history = load_json(HISTORY_FILE, {"puuids": {}, "matches": {}, "ranks": {}, "osu_state": {}})
     osu_token = get_osu_token()
 
-    for p in players:
+    fetch_players = players
+    if args.only_player:
+        target = args.only_player.strip().lower()
+        fetch_players = [
+            p for p in players
+            if p.get("display_name", "").strip().lower() == target
+        ]
+        if not fetch_players:
+            print(f"[Tracker] No accounts matched --only-player={args.only_player!r}; exiting.", flush=True)
+            return
+        print(f"[Tracker] Fetching only {args.only_player} ({len(fetch_players)} account(s))...", flush=True)
+
+    for p in fetch_players:
         fetch_lol_matches(p, history, target_year, backfill=args.backfill)
         fetch_val_matches(p, history, target_year, backfill=args.backfill)
         if args.backfill:
@@ -1113,7 +1125,7 @@ def main():
         save_json(HISTORY_FILE, history)
 
     if args.backfill and target_year < now_local.year:
-        backfill_lol_queue_ids(players, history, target_year)
+        backfill_lol_queue_ids(fetch_players, history, target_year)
         save_json(HISTORY_FILE, history)
 
     summary, embeds = build_summary_and_embeds(players, history, target_year=target_year)
