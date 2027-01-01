@@ -342,6 +342,9 @@
     const LIMIT_PLAYER_NAME = "Theo";
     const BET_START = "2027-09-25";
     const BET_END = "2028-09-25";
+    const BET_CHALLENGERS = 2;
+    const BET_STAKE_EACH = 1000;
+    const BET_TOTAL_STAKE = BET_CHALLENGERS * BET_STAKE_EACH;
 
     let rawPlayers = [];
     let rawHistory = { puuids: {}, matches: {}, ranks: {} };
@@ -570,6 +573,7 @@
     function renderBetBanner(theo, todayStr) {
       const betTotalDays = daysBetween(BET_START, BET_END);
       const betBudgetSec = betTotalDays * DAILY_LIMIT_SEC;
+      const stakeSub = `${BET_CHALLENGERS} challengers ($${BET_STAKE_EACH.toLocaleString()} each)`;
 
       if (todayStr < BET_START) {
         const daysUntil = daysBetween(todayStr, BET_START);
@@ -594,6 +598,11 @@
                 <div class="stat-label">Total Bet Cap</div>
                 <div class="stat-value">${betTotalDays}h 00m</div>
                 <div class="stat-sub">1h/day for ${betTotalDays} days</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Stakes</div>
+                <div class="stat-value">±$${BET_TOTAL_STAKE.toLocaleString()}</div>
+                <div class="stat-sub">${stakeSub}</div>
               </div>
             </div>
           </div>
@@ -649,6 +658,11 @@
               <div class="stat-label">Clean-Day Streak</div>
               <div class="stat-value">🧼 ${streak} ${streak === 1 ? "day" : "days"}</div>
               <div class="stat-sub">Consecutive bet days ≤ 1h</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">${isActive ? "Stakes (On Pace)" : "Final Payout"}</div>
+              <div class="stat-value ${isUnder ? "ok" : "warn"}">${isUnder ? "+" : "-"}$${BET_TOTAL_STAKE.toLocaleString()}</div>
+              <div class="stat-sub">${stakeSub}</div>
             </div>
           </div>
           <div class="progress-wrap">
