@@ -61,6 +61,31 @@ def fmt_kda(kills: int, deaths: int, assists: int) -> str:
     return f"{(kills + assists) / deaths:.2f} KDA"
 
 
+def clean_champ(value) -> str | None:
+    if isinstance(value, dict):
+        value = value.get("name")
+    if isinstance(value, str):
+        cleaned = value.strip()
+        return cleaned or None
+    return None
+
+
+def needs_lol_repair(existing: dict | None, backfill: bool) -> bool:
+    if not existing:
+        return True
+    if not backfill:
+        return False
+    return existing.get("champ") in (None, "") or "queue_id" not in existing
+
+
+def needs_val_repair(existing: dict | None, backfill: bool) -> bool:
+    if not existing:
+        return True
+    if not backfill:
+        return False
+    return existing.get("champ") in (None, "")
+
+
 def riot_get(url: str, headers: dict, max_retries: int = 5):
     for _ in range(max_retries):
         resp = requests.get(url, headers=headers, timeout=15)
@@ -230,7 +255,22 @@ def fetch_val_rank(player: dict, history: dict):
         history.setdefault("ranks", {}).setdefault(key, {})["valorant"] = rank_str
 
 
-def fetch_lol_matches(player: dict, history: dict, target_year: int):
+def _extract_lol_participant(participants: list[dict], puuid: str | None, riot_name: str, riot_tag: str):
+    for part in participants:
+        if puuid and part.get("puuid") == puuid:
+            return part
+    target_name = riot_name.lower()
+    target_tag = riot_tag.lower()
+    for part in participants:
+        if (
+            str(part.get("riotIdGameName", "")).lower() == target_name
+            and str(part.get("riotIdTagline", "")).lower() == target_tag
+        ):
+            return part
+    return None
+
+
+def fetch_lol_matches(player: dict, history: dict, target_year: int, backfill: bool = False):
     if not RIOT_API_KEY:
         return
     key = f"{player['riot_name']}#{player['riot_tag']}"
@@ -268,12 +308,17 @@ def fetch_lol_matches(player: dict, history: dict, target_year: int):
         start += batch_size
         time.sleep(1.25)
 
-    new_ids = [mid for mid in all_match_ids if f"{key}:lol:{mid}" not in history["matches"]]
-    if new_ids:
-        print(f"[LoL] Fetching {len(new_ids)} new matches for {key}...", flush=True)
+    target_ids = [
+        mid for mid in all_match_ids
+        if needs_lol_repair(history["matches"].get(f"{key}:lol:{mid}"), backfill)
+    ]
+    if target_ids:
+        print(f"[LoL] Fetching/repairing {len(target_ids)} matches for {key}...", flush=True)
 
-    for mid in new_ids:
+    repaired = 0
+    for mid in target_ids:
         entry_key = f"{key}:lol:{mid}"
+        existed = entry_key in history["matches"]
         m_url = f"https://{routing}.api.riotgames.com/lol/match/v5/matches/{mid}"
         m_resp = riot_get(m_url, headers=headers)
         if m_resp.status_code == 200:
@@ -283,17 +328,14 @@ def fetch_lol_matches(player: dict, history: dict, target_year: int):
             queue_id = info.get("queueId")
             is_ranked = queue_id in LOL_RANKED_QUEUES
 
-            won = None
-            champ = None
-            kills = deaths = assists = 0
-            for part in info.get("participants", []):
-                if part.get("puuid") == puuid:
-                    won = bool(part.get("win", False))
-                    champ = part.get("championName")
-                    kills = int(part.get("kills", 0))
-                    deaths = int(part.get("deaths", 0))
-                    assists = int(part.get("assists", 0))
-                    break
+            part = _extract_lol_participant(
+                info.get("participants", []), puuid, player["riot_name"], player["riot_tag"]
+            )
+            won = bool(part.get("win", False)) if part else None
+            champ = clean_champ(part.get("championName")) if part else None
+            kills = int(part.get("kills", 0)) if part else 0
+            deaths = int(part.get("deaths", 0)) if part else 0
+            assists = int(part.get("assists", 0)) if part else 0
 
             history["matches"][entry_key] = {
                 "player": key,
@@ -308,9 +350,14 @@ def fetch_lol_matches(player: dict, history: dict, target_year: int):
                 "deaths": deaths,
                 "assists": assists,
             }
+            if existed:
+                repaired += 1
         else:
             print(f"[LoL] Match detail failed for {mid}: {m_resp.status_code}", flush=True)
         time.sleep(1.25)
+
+    if repaired:
+        print(f"[LoL] Repaired {repaired} existing matches for {key}.", flush=True)
 
 
 def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: bool = False):
@@ -327,6 +374,7 @@ def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: b
     start = 0
     page_size = 10
     added_total = 0
+    repaired_total = 0
 
     while start < 500:
         url = (
@@ -363,7 +411,8 @@ def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: b
                 continue
 
             entry_key = f"{key}:valorant:{mid}"
-            if entry_key in history["matches"]:
+            existing = history["matches"].get(entry_key)
+            if not needs_val_repair(existing, backfill):
                 continue
 
             length_ms = meta.get("game_length_in_ms", 0)
@@ -384,8 +433,7 @@ def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: b
                     and str(p.get("tag", "")).lower() == target_tag
                 ):
                     player_team_id = p.get("team_id")
-                    agent = p.get("agent")
-                    champ = agent.get("name") if isinstance(agent, dict) else p.get("character")
+                    champ = clean_champ(p.get("agent")) or clean_champ(p.get("character"))
                     p_stats = p.get("stats", {})
                     kills = int(p_stats.get("kills", 0))
                     deaths = int(p_stats.get("deaths", 0))
@@ -410,21 +458,24 @@ def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: b
                 "deaths": deaths,
                 "assists": assists,
             }
-            new_in_batch += 1
-            added_total += 1
+            if existing is None:
+                new_in_batch += 1
+                added_total += 1
+            else:
+                repaired_total += 1
 
-        if hit_older_year or len(batch) < page_size or (not backfill and new_in_batch == 0):
+        if hit_older_year or len(batch) < page_size or (not backfill and new_in_batch == 0 and repaired_total == 0):
             break
 
         start += page_size
         time.sleep(3.5)
 
-    if added_total:
-        print(f"[VAL] Added {added_total} new matches for {key}.", flush=True)
+    if added_total or repaired_total:
+        print(f"[VAL] Added {added_total}, repaired {repaired_total} matches for {key}.", flush=True)
 
 
-def fetch_val_stored_matches(player: dict, history: dict, target_year: int):
-    """Backfill older cached Valorant matches via HenrikDev stored-matches."""
+def fetch_val_stored_matches(player: dict, history: dict, target_year: int, backfill: bool = False):
+    """Backfill/repair cached Valorant matches via HenrikDev stored-matches."""
     if not HENRIK_API_KEY:
         return
     key = f"{player['riot_name']}#{player['riot_tag']}"
@@ -435,6 +486,7 @@ def fetch_val_stored_matches(player: dict, history: dict, target_year: int):
     page = 1
     page_size = 50
     added_total = 0
+    repaired_total = 0
 
     while page <= 20:
         url = (
@@ -469,7 +521,8 @@ def fetch_val_stored_matches(player: dict, history: dict, target_year: int):
                 continue
 
             entry_key = f"{key}:valorant:{mid}"
-            if entry_key in history["matches"]:
+            existing = history["matches"].get(entry_key)
+            if not needs_val_repair(existing, backfill):
                 continue
 
             mode = str(meta.get("mode", "")).lower()
@@ -477,8 +530,7 @@ def fetch_val_stored_matches(player: dict, history: dict, target_year: int):
 
             p_stats = match.get("stats", {})
             team_name = str(p_stats.get("team", "")).lower()
-            char_obj = p_stats.get("character")
-            champ = char_obj.get("name") if isinstance(char_obj, dict) else char_obj
+            champ = clean_champ(p_stats.get("character")) or clean_champ(p_stats.get("agent"))
             kills = int(p_stats.get("kills", 0))
             deaths = int(p_stats.get("deaths", 0))
             assists = int(p_stats.get("assists", 0))
@@ -513,7 +565,10 @@ def fetch_val_stored_matches(player: dict, history: dict, target_year: int):
                 "deaths": deaths,
                 "assists": assists,
             }
-            added_total += 1
+            if existing is None:
+                added_total += 1
+            else:
+                repaired_total += 1
 
         if hit_older_year or len(batch) < page_size:
             break
@@ -521,8 +576,42 @@ def fetch_val_stored_matches(player: dict, history: dict, target_year: int):
         page += 1
         time.sleep(2.5)
 
-    if added_total:
-        print(f"[VAL Stored] Added {added_total} cached matches for {key}.", flush=True)
+    if added_total or repaired_total:
+        print(f"[VAL Stored] Added {added_total}, repaired {repaired_total} cached matches for {key}.", flush=True)
+
+
+def backfill_lol_queue_ids(players: list[dict], history: dict, target_year: int):
+    if not RIOT_API_KEY:
+        return
+    year_start_ts = int(datetime(target_year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    year_end_ts = int(datetime(target_year + 1, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    routing_by_key = {
+        f"{p['riot_name']}#{p['riot_tag']}": p.get("lol_routing", "americas")
+        for p in players
+    }
+    headers = {"X-Riot-Token": RIOT_API_KEY}
+    updated = 0
+
+    for entry_key, m in history.get("matches", {}).items():
+        if m.get("game") != "lol" or "queue_id" in m:
+            continue
+        ts = int(m.get("started_at", 0))
+        if not (year_start_ts <= ts < year_end_ts):
+            continue
+        parts = entry_key.split(":")
+        if len(parts) < 3:
+            continue
+        acc_key, mid = parts[0], parts[-1]
+        routing = routing_by_key.get(acc_key, "americas")
+        resp = riot_get(f"https://{routing}.api.riotgames.com/lol/match/v5/matches/{mid}", headers=headers)
+        if resp.status_code == 200:
+            qid = resp.json().get("info", {}).get("queueId")
+            m["queue_id"] = qid
+            m["ranked"] = qid in LOL_RANKED_QUEUES
+            updated += 1
+        time.sleep(1.25)
+
+    print(f"[LoL] Backfilled queue_id on {updated} matches for {target_year}.", flush=True)
 
 
 def calc_streak(ranked_results: list[tuple[int, bool]]) -> str:
@@ -586,38 +675,6 @@ def build_profile_links(
         links.append(f"[osu!](https://osu.ppy.sh/users/{osu_id})")
     return " | ".join(links)
 
-def backfill_lol_queue_ids(players: list[dict], history: dict, target_year: int):
-    if not RIOT_API_KEY:
-        return
-    year_start_ts = int(datetime(target_year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
-    year_end_ts = int(datetime(target_year + 1, 1, 1, tzinfo=LOCAL_TZ).timestamp())
-    routing_by_key = {
-        f"{p['riot_name']}#{p['riot_tag']}": p.get("lol_routing", "americas")
-        for p in players
-    }
-    headers = {"X-Riot-Token": RIOT_API_KEY}
-    updated = 0
-
-    for entry_key, m in history.get("matches", {}).items():
-        if m.get("game") != "lol" or "queue_id" in m:
-            continue
-        ts = int(m.get("started_at", 0))
-        if not (year_start_ts <= ts < year_end_ts):
-            continue
-        parts = entry_key.split(":")
-        if len(parts) < 3:
-            continue
-        acc_key, mid = parts[0], parts[-1]
-        routing = routing_by_key.get(acc_key, "americas")
-        resp = riot_get(f"https://{routing}.api.riotgames.com/lol/match/v5/matches/{mid}", headers=headers)
-        if resp.status_code == 200:
-            qid = resp.json().get("info", {}).get("queueId")
-            m["queue_id"] = qid
-            m["ranked"] = qid in LOL_RANKED_QUEUES
-            updated += 1
-        time.sleep(1.25)
-
-    print(f"[LoL] Backfilled queue_id on {updated} matches for {target_year}.", flush=True)
 
 def build_summary_and_embeds(players: list[dict], history: dict, target_year: int | None = None):
     now_local = datetime.now(LOCAL_TZ)
@@ -679,7 +736,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
 
         if s["last_match"] is None or start_ts > s["last_match"]["started_at"]:
             s["last_match"] = {
-                "game": m["game"], "champ": m.get("champ") or "Unknown",
+                "game": m["game"], "champ": clean_champ(m.get("champ")) or "Unknown",
                 "won": won, "ranked": is_ranked, "duration_sec": dur, "started_at": start_ts,
                 "kda": f"{m.get('kills', 0)}/{m.get('deaths', 0)}/{m.get('assists', 0)}",
             }
@@ -728,7 +785,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
                     s["val_rw" if won else "val_rl"] += 1
                     s["val_res"].append((start_ts, won))
 
-            champ = m.get("champ")
+            champ = clean_champ(m.get("champ"))
             if champ and m["game"] in {"lol", "valorant"}:
                 bucket = s["lol_champs"] if m["game"] == "lol" else s["val_agents"]
                 e = bucket.setdefault(
@@ -877,6 +934,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             links = build_profile_links(
                 a["riot_name"], a["riot_tag"], a["opgg_region"], has_lol, has_val, a.get("osu_id")
             )
+
             game_parts = []
             if a["lol_sec"] > 0 or a["lol_games"] > 0:
                 game_parts.append(f"LoL: `{fmt_duration(a['lol_sec'])}`")
@@ -885,9 +943,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             if a["osu_sec"] > 0 or a.get("osu_id"):
                 game_parts.append(f"osu!: `{fmt_duration(a['osu_sec'])}`")
             breakdown = " • ".join(game_parts) if game_parts else "`0h 00m`"
-            
             acc_lines.append(f"> **{acc_key}**{rank_sfx} — {breakdown} • {links}")
-            
         if acc_lines:
             desc_lines.append("\n" + "\n".join(acc_lines))
 
@@ -963,10 +1019,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--post", action="store_true", help="Post yearly tracker to Discord")
     parser.add_argument("--year", type=int, default=None, help="Start year to fetch (default: current year)")
-    parser.add_argument("--backfill", action="store_true", help="Keep paging Valorant past already-saved matches")
+    parser.add_argument("--backfill", action="store_true", help="Keep paging Valorant and repair missing fields")
     args = parser.parse_args()
 
-    target_year = args.year or datetime.now(LOCAL_TZ).year
+    now_local = datetime.now(LOCAL_TZ)
+    target_year = args.year or now_local.year
     print(f"Running tracker for year >= {target_year} (backfill={args.backfill})...", flush=True)
 
     players = load_json(PLAYERS_FILE, [])
@@ -974,15 +1031,17 @@ def main():
     osu_token = get_osu_token()
 
     for p in players:
-        fetch_lol_matches(p, history, target_year)
+        fetch_lol_matches(p, history, target_year, backfill=args.backfill)
         fetch_val_matches(p, history, target_year, backfill=args.backfill)
         if args.backfill:
-            fetch_val_stored_matches(p, history, target_year)
-            if target_year == 2026:
-                backfill_lol_queue_ids(players, history, target_year)
+            fetch_val_stored_matches(p, history, target_year, backfill=args.backfill)
         fetch_lol_rank(p, history)
         fetch_val_rank(p, history)
         fetch_osu_stats(p, history, osu_token)
+        save_json(HISTORY_FILE, history)
+
+    if args.backfill and target_year < now_local.year:
+        backfill_lol_queue_ids(players, history, target_year)
         save_json(HISTORY_FILE, history)
 
     summary, embeds = build_summary_and_embeds(players, history, target_year=target_year)
