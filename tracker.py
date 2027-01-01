@@ -837,7 +837,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         ),
         key=lambda x: (-x["games"], -x["win_rate"], x["pair"]),
     )[:10]
-    
+
     ranked_players = sorted(stats.values(), key=lambda x: x["lol_sec"] + x["val_sec"] + x["osu_sec"], reverse=True)
     ranks_cache = history.get("ranks", {})
 
@@ -995,8 +995,8 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
 
     if top_duos:
         duo_str = "\n".join(
-            f"> **{pair}:** `{(d['wins'] / d['games']) * 100:.0f}% WR` ({d['wins']}W-{d['games'] - d['wins']}L)"
-            for pair, d in top_duos
+            f"> **{d['pair']}:** `{d['win_rate']:.0f}% WR` ({d['wins']}W-{d['games'] - d['wins']}L)"
+            for d in top_duos
         )
         group_lines.append(f"\n🤝 **Top Duos ({year})**\n{duo_str}")
 
@@ -1026,7 +1026,9 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             for s in ranked_players
         ],
     }
-    return summary, embeds[:10]
+    if len(embeds) > 10:
+        embeds = embeds[:9] + [embeds[-1]]
+    return summary, embeds
 
 
 def main():
