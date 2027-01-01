@@ -877,8 +877,17 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             links = build_profile_links(
                 a["riot_name"], a["riot_tag"], a["opgg_region"], has_lol, has_val, a.get("osu_id")
             )
-            acc_total = a["lol_sec"] + a["val_sec"] + a["osu_sec"]
-            acc_lines.append(f"> **{acc_key}**{rank_sfx} — `{fmt_duration(acc_total)}` • {links}")
+            game_parts = []
+            if a["lol_sec"] > 0 or a["lol_games"] > 0:
+                game_parts.append(f"LoL: `{fmt_duration(a['lol_sec'])}`")
+            if a["val_sec"] > 0 or a["val_games"] > 0:
+                game_parts.append(f"Val: `{fmt_duration(a['val_sec'])}`")
+            if a["osu_sec"] > 0 or a.get("osu_id"):
+                game_parts.append(f"osu!: `{fmt_duration(a['osu_sec'])}`")
+            breakdown = " • ".join(game_parts) if game_parts else "`0h 00m`"
+            
+            acc_lines.append(f"> **{acc_key}**{rank_sfx} — {breakdown} • {links}")
+            
         if acc_lines:
             desc_lines.append("\n" + "\n".join(acc_lines))
 
