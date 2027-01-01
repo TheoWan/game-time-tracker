@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -48,23 +50,141 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           OSU_CLIENT_ID: ${{ secrets.OSU_CLIENT_ID }}
           OSU_CLIENT_SECRET: ${{ secrets.OSU_CLIENT_SECRET }}
+          INPUT_YEAR: ${{ inputs.year }}
+          INPUT_BACKFILL: ${{ inputs.backfill }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
         run: |
-          ARGS="--post"
-          if [ -n "${{ inputs.year }}" ]; then
-            ARGS="$ARGS --year ${{ inputs.year }}"
+          set -euo pipefail
+          ARGS=(--post)
+          if [ -n "$INPUT_YEAR" ]; then
+            ARGS+=(--year "$INPUT_YEAR")
           fi
-          if [ "${{ inputs.backfill }}" = "true" ]; then
-            ARGS="$ARGS --backfill"
+          if [ "$INPUT_BACKFILL" = "true" ]; then
+            ARGS+=(--backfill)
           fi
-          python tracker.py $ARGS
+          if [ "$EVENT_NAME" = "push" ]; then
+            NEW_PLAYER="$(python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          before_sha = os.getenv("EVENT_BEFORE", "").strip()
+          before = []
+          if before_sha and set(before_sha) != {"0"}:
+              try:
+                  before_raw = subprocess.check_output(
+                      ["git", "show", f"{before_sha}:players.json"],
+                      text=True,
+                      stderr=subprocess.DEVNULL,
+                  )
+                  before = json.loads(before_raw)
+              except Exception:
+                  before = []
+
+          with open("players.json", "r", encoding="utf-8") as f:
+              after = json.load(f)
+
+          seen = {p.get("display_name", "").strip().lower() for p in before}
+          added = [
+              p.get("display_name", "").strip()
+              for p in after
+              if p.get("display_name", "").strip().lower() not in seen
+          ]
+          print(added[-1] if added else "")
+          PY
+          )"
+            if [ -n "$NEW_PLAYER" ]; then
+              ARGS+=(--only-player "$NEW_PLAYER")
+            fi
+          fi
+          python tracker.py "${ARGS[@]}"
 
       - name: Commit updated data
+        env:
+          INPUT_YEAR: ${{ inputs.year }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+
           git add history.json summary.json
-          if ! git diff --staged --quiet; then
-            git commit -m "Update game time tracker data"
-            git pull --rebase origin main
-            git push
+          if git diff --staged --quiet; then
+            echo "No changes to history.json or summary.json."
+            exit 0
           fi
+
+          git commit -m "Update game time tracker data"
+
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:main; then
+              echo "Pushed tracker data on attempt $attempt."
+              exit 0
+            fi
+
+            echo "Push rejected on attempt $attempt; merging remote history.json..."
+            git fetch origin main
+
+            mkdir -p /tmp/tracker_local
+            cp history.json /tmp/tracker_local/history.json
+            cp summary.json /tmp/tracker_local/summary.json
+
+            git reset --hard origin/main
+
+            python3 - <<'PY'
+          import json
+
+          def load_json(path, default):
+              try:
+                  with open(path, "r", encoding="utf-8") as f:
+                      return json.load(f)
+              except FileNotFoundError:
+                  return default
+
+          remote_h = load_json("history.json", {"puuids": {}, "matches": {}, "ranks": {}, "osu_state": {}})
+          local_h = load_json("/tmp/tracker_local/history.json", {"puuids": {}, "matches": {}, "ranks": {}, "osu_state": {}})
+
+          merged = {
+              "puuids": {**remote_h.get("puuids", {}), **local_h.get("puuids", {})},
+              "ranks": {**remote_h.get("ranks", {}), **local_h.get("ranks", {})},
+              "osu_state": {**remote_h.get("osu_state", {}), **local_h.get("osu_state", {})},
+              "matches": dict(remote_h.get("matches", {})),
+          }
+
+          for k, m in local_h.get("matches", {}).items():
+              existing = merged["matches"].get(k)
+              if existing is None:
+                  merged["matches"][k] = m
+              else:
+                  score_new = int(bool(m.get("champ"))) + int("queue_id" in m)
+                  score_old = int(bool(existing.get("champ"))) + int("queue_id" in existing)
+                  if score_new > score_old or (score_new == score_old and m.get("started_at", 0) >= existing.get("started_at", 0)):
+                      merged["matches"][k] = m
+
+          with open("history.json", "w", encoding="utf-8") as f:
+              json.dump(merged, f, indent=2)
+          PY
+
+            python3 - <<'PY'
+          import os
+          import tracker
+
+          year_env = os.getenv("INPUT_YEAR", "").strip()
+          target_year = int(year_env) if year_env.isdigit() else None
+
+          players = tracker.load_json(tracker.PLAYERS_FILE, [])
+          history = tracker.load_json(tracker.HISTORY_FILE, {"puuids": {}, "matches": {}, "ranks": {}, "osu_state": {}})
+          summary, _ = tracker.build_summary_and_embeds(players, history, target_year=target_year)
+          tracker.save_json(tracker.SUMMARY_FILE, summary)
+          PY
+
+            git add history.json summary.json
+            if git diff --staged --quiet; then
+              echo "Merged result matches origin/main; nothing new to push."
+              exit 0
+            fi
+            git commit -m "Update game time tracker data"
+          done
+
+          echo "Failed to push after retries."
+          exit 1
