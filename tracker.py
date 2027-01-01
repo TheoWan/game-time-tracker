@@ -230,7 +230,7 @@ def fetch_val_rank(player: dict, history: dict):
         history.setdefault("ranks", {}).setdefault(key, {})["valorant"] = rank_str
 
 
-def fetch_lol_matches(player: dict, history: dict):
+def fetch_lol_matches(player: dict, history: dict, target_year: int):
     if not RIOT_API_KEY:
         return
     key = f"{player['riot_name']}#{player['riot_tag']}"
@@ -243,8 +243,7 @@ def fetch_lol_matches(player: dict, history: dict):
             return
         history["puuids"][key] = puuid
 
-    now_local = datetime.now(LOCAL_TZ)
-    year_start_ts = int(datetime(2026, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    year_start_ts = int(datetime(target_year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
     headers = {"X-Riot-Token": RIOT_API_KEY}
 
     all_match_ids = []
@@ -312,15 +311,14 @@ def fetch_lol_matches(player: dict, history: dict):
         time.sleep(1.25)
 
 
-def fetch_val_matches(player: dict, history: dict):
+def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: bool = False):
     if not HENRIK_API_KEY:
         return
     key = f"{player['riot_name']}#{player['riot_tag']}"
     region = player.get("val_region", "na")
     headers = {"Authorization": HENRIK_API_KEY}
 
-    now_local = datetime.now(LOCAL_TZ)
-    year_start_ts = int(datetime(now_local.year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    year_start_ts = int(datetime(target_year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
     target_name = player["riot_name"].lower()
     target_tag = player["riot_tag"].lower()
 
@@ -413,7 +411,7 @@ def fetch_val_matches(player: dict, history: dict):
             new_in_batch += 1
             added_total += 1
 
-        if hit_older_year or len(batch) < page_size:
+        if hit_older_year or len(batch) < page_size or (not backfill and new_in_batch == 0):
             break
 
         start += page_size
@@ -793,15 +791,20 @@ def build_summary_and_embeds(players: list[dict], history: dict):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--post", action="store_true", help="Post yearly tracker to Discord")
+    parser.add_argument("--year", type=int, default=None, help="Start year to fetch (default: current year)")
+    parser.add_argument("--backfill", action="store_true", help="Keep paging Valorant past already-saved matches")
     args = parser.parse_args()
+
+    target_year = args.year or datetime.now(LOCAL_TZ).year
+    print(f"Running tracker for year >= {target_year} (backfill={args.backfill})...", flush=True)
 
     players = load_json(PLAYERS_FILE, [])
     history = load_json(HISTORY_FILE, {"puuids": {}, "matches": {}, "ranks": {}, "osu_state": {}})
     osu_token = get_osu_token()
 
     for p in players:
-        fetch_lol_matches(p, history)
-        fetch_val_matches(p, history)
+        fetch_lol_matches(p, history, target_year)
+        fetch_val_matches(p, history, target_year, backfill=args.backfill)
         fetch_lol_rank(p, history)
         fetch_val_rank(p, history)
         fetch_osu_stats(p, history, osu_token)
