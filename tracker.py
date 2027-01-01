@@ -30,6 +30,7 @@ BET_STAKE_EACH = 1000
 BET_TOTAL_STAKE = BET_CHALLENGERS * BET_STAKE_EACH
 LOL_RANKED_QUEUES = {420, 440}  # Ranked Solo/Duo, Ranked Flex
 LOL_ARAM_QUEUE = 450
+TFT_RANKED_QUEUES = {1100}  # Ranked TFT
 
 
 def load_json(path: str, default):
@@ -61,6 +62,13 @@ def fmt_kda(kills: int, deaths: int, assists: int) -> str:
     return f"{(kills + assists) / deaths:.2f} KDA"
 
 
+def fmt_placement(n: int | None) -> str | None:
+    if not isinstance(n, int) or n <= 0:
+        return None
+    suffix = {1: "st", 2: "nd", 3: "rd"}.get(n if n < 20 else n % 10, "th")
+    return f"{n}{suffix}"
+
+
 def clean_champ(value) -> str | None:
     if isinstance(value, dict):
         value = value.get("name")
@@ -86,12 +94,20 @@ def needs_val_repair(existing: dict | None, backfill: bool) -> bool:
     return existing.get("champ") in (None, "")
 
 
+def needs_tft_repair(existing: dict | None, backfill: bool) -> bool:
+    if not existing:
+        return True
+    if not backfill:
+        return False
+    return existing.get("champ") in (None, "") or "queue_id" not in existing
+
+
 def riot_get(url: str, headers: dict, max_retries: int = 5):
     for _ in range(max_retries):
         resp = requests.get(url, headers=headers, timeout=15)
         if resp.status_code == 429:
             retry_after = int(resp.headers.get("Retry-After", 10)) + 1
-            print(f"[LoL] Rate limited (429). Sleeping {retry_after}s...", flush=True)
+            print(f"[Riot] Rate limited (429). Sleeping {retry_after}s...", flush=True)
             time.sleep(retry_after)
             continue
         return resp
@@ -201,7 +217,7 @@ def get_lol_puuid(name: str, tag: str, routing: str) -> str | None:
     resp = riot_get(url, headers={"X-Riot-Token": RIOT_API_KEY})
     if resp.status_code == 200:
         return resp.json().get("puuid")
-    print(f"[LoL] PUUID lookup failed for {name}#{tag}: {resp.status_code} | {resp.text}", flush=True)
+    print(f"[Riot] PUUID lookup failed for {name}#{tag}: {resp.status_code} | {resp.text}", flush=True)
     return None
 
 
@@ -232,6 +248,32 @@ def fetch_lol_rank(player: dict, history: dict):
         else:
             rank_str = f"{tier} {rank} {lp} LP"
         history.setdefault("ranks", {}).setdefault(key, {})["lol"] = rank_str
+
+
+def fetch_tft_rank(player: dict, history: dict):
+    if not RIOT_API_KEY:
+        return
+    key = f"{player['riot_name']}#{player['riot_tag']}"
+    puuid = history["puuids"].get(key)
+    if not puuid:
+        return
+    platform = player.get("lol_platform", "na1")
+    url = f"https://{platform}.api.riotgames.com/tft/league/v1/by-puuid/{puuid}"
+    resp = riot_get(url, headers={"X-Riot-Token": RIOT_API_KEY})
+    if resp.status_code != 200:
+        return
+
+    entries = resp.json()
+    ranked = next((e for e in entries if e.get("queueType") == "RANKED_TFT"), None)
+    if ranked:
+        tier = str(ranked.get("tier", "")).title()
+        rank = ranked.get("rank", "")
+        lp = ranked.get("leaguePoints", 0)
+        if tier in {"Master", "Grandmaster", "Challenger"}:
+            rank_str = f"{tier} {lp} LP"
+        else:
+            rank_str = f"{tier} {rank} {lp} LP"
+        history.setdefault("ranks", {}).setdefault(key, {})["tft"] = rank_str
 
 
 def fetch_val_rank(player: dict, history: dict):
@@ -358,6 +400,94 @@ def fetch_lol_matches(player: dict, history: dict, target_year: int, backfill: b
 
     if repaired:
         print(f"[LoL] Repaired {repaired} existing matches for {key}.", flush=True)
+
+
+def fetch_tft_matches(player: dict, history: dict, target_year: int, backfill: bool = False):
+    if not RIOT_API_KEY:
+        return
+    key = f"{player['riot_name']}#{player['riot_tag']}"
+    puuid = history["puuids"].get(key)
+    routing = player.get("lol_routing", "americas")
+
+    if not puuid:
+        puuid = get_lol_puuid(player["riot_name"], player["riot_tag"], routing)
+        if not puuid:
+            return
+        history["puuids"][key] = puuid
+
+    year_start_ts = int(datetime(target_year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
+    headers = {"X-Riot-Token": RIOT_API_KEY}
+
+    all_match_ids = []
+    start = 0
+    batch_size = 100
+
+    while True:
+        ids_url = (
+            f"https://{routing}.api.riotgames.com/tft/match/v1/matches/by-puuid/{puuid}/ids"
+            f"?startTime={year_start_ts}&start={start}&count={batch_size}"
+        )
+        resp = riot_get(ids_url, headers=headers)
+        if resp.status_code != 200:
+            if start == 0:
+                print(f"[TFT] Match list failed for {key}: {resp.status_code}", flush=True)
+            break
+        batch = resp.json()
+        if not batch:
+            break
+        all_match_ids.extend(batch)
+        if len(batch) < batch_size:
+            break
+        start += batch_size
+        time.sleep(1.25)
+
+    target_ids = [
+        mid for mid in all_match_ids
+        if needs_tft_repair(history["matches"].get(f"{key}:tft:{mid}"), backfill)
+    ]
+    if target_ids:
+        print(f"[TFT] Fetching/repairing {len(target_ids)} matches for {key}...", flush=True)
+
+    repaired = 0
+    for mid in target_ids:
+        entry_key = f"{key}:tft:{mid}"
+        existed = entry_key in history["matches"]
+        m_url = f"https://{routing}.api.riotgames.com/tft/match/v1/matches/{mid}"
+        m_resp = riot_get(m_url, headers=headers)
+        if m_resp.status_code == 200:
+            info = m_resp.json().get("info", {})
+            start_ts = int(info.get("game_datetime", 0) // 1000)
+            queue_id = info.get("queue_id")
+            is_ranked = queue_id in TFT_RANKED_QUEUES
+
+            part = next((p for p in info.get("participants", []) if p.get("puuid") == puuid), None)
+            duration = int(part.get("time_eliminated", info.get("game_length", 0))) if part else int(info.get("game_length", 0))
+            placement = part.get("placement") if part else None
+            won = (placement <= 4) if isinstance(placement, int) else None
+            place_str = fmt_placement(placement)
+            kills = int(part.get("players_eliminated", 0)) if part else 0
+
+            history["matches"][entry_key] = {
+                "player": key,
+                "game": "tft",
+                "started_at": start_ts,
+                "duration_sec": duration,
+                "queue_id": queue_id,
+                "ranked": is_ranked,
+                "won": won,
+                "champ": place_str,
+                "kills": kills,
+                "deaths": 0,
+                "assists": 0,
+            }
+            if existed:
+                repaired += 1
+        else:
+            print(f"[TFT] Match detail failed for {mid}: {m_resp.status_code}", flush=True)
+        time.sleep(1.25)
+
+    if repaired:
+        print(f"[TFT] Repaired {repaired} existing matches for {key}.", flush=True)
 
 
 def fetch_val_matches(player: dict, history: dict, target_year: int, backfill: bool = False):
@@ -737,11 +867,13 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
                 "lol_unranked_sec": 0, "lol_unranked_games": 0,
                 "lol_aram_sec": 0, "lol_aram_games": 0,
                 "val_sec": 0, "val_games": 0,
+                "tft_sec": 0, "tft_games": 0,
                 "osu_sec": 0, "osu_sessions": 0,
                 "today_sec": 0, "today_wins": 0, "today_losses": 0,
                 "week_sec": 0, "week_rw": 0, "week_rl": 0,
                 "lol_rw": 0, "lol_rl": 0, "lol_res": [],
                 "val_rw": 0, "val_rl": 0, "val_res": [],
+                "tft_rw": 0, "tft_rl": 0, "tft_res": [],
                 "bet_sec": 0, "bet_daily": defaultdict(int),
                 "lol_champs": {}, "val_agents": {}, "accounts": {}, "last_match": None,
             }
@@ -750,6 +882,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             "opgg_region": p.get("opgg_region", "na"),
             "osu_id": p.get("osu_id"),
             "lol_sec": 0, "lol_games": 0, "val_sec": 0, "val_games": 0,
+            "tft_sec": 0, "tft_games": 0,
             "osu_sec": 0, "osu_sessions": 0,
         }
 
@@ -806,6 +939,11 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
                 s["val_games"] += 1
                 a["val_sec"] += dur
                 a["val_games"] += 1
+            elif m["game"] == "tft":
+                s["tft_sec"] += dur
+                s["tft_games"] += 1
+                a["tft_sec"] += dur
+                a["tft_games"] += 1
             elif m["game"] == "osu":
                 s["osu_sec"] += dur
                 s["osu_sessions"] += 1
@@ -819,6 +957,9 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
                 elif m["game"] == "valorant":
                     s["val_rw" if won else "val_rl"] += 1
                     s["val_res"].append((start_ts, won))
+                elif m["game"] == "tft":
+                    s["tft_rw" if won else "tft_rl"] += 1
+                    s["tft_res"].append((start_ts, won))
 
             champ = clean_champ(m.get("champ"))
             if champ and m["game"] in {"lol", "valorant"}:
@@ -873,7 +1014,9 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         key=lambda x: (-x["games"], -x["win_rate"], x["pair"]),
     )[:10]
 
-    ranked_players = sorted(stats.values(), key=lambda x: x["lol_sec"] + x["val_sec"] + x["osu_sec"], reverse=True)
+    ranked_players = sorted(
+        stats.values(), key=lambda x: x["lol_sec"] + x["val_sec"] + x["tft_sec"] + x["osu_sec"], reverse=True
+    )
     ranks_cache = history.get("ranks", {})
 
     embeds = [
@@ -886,16 +1029,19 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
     summary_players = {}
 
     for s in ranked_players:
-        total_sec = s["lol_sec"] + s["val_sec"] + s["osu_sec"]
+        total_sec = s["lol_sec"] + s["val_sec"] + s["tft_sec"] + s["osu_sec"]
         is_limit = s["name"].lower() == LIMIT_PLAYER_NAME.lower()
         today_wl = f" ({s['today_wins']}W-{s['today_losses']}L)" if (s["today_wins"] + s["today_losses"]) else ""
         today_str = f"`{fmt_duration(s['today_sec'])}`{today_wl}" if s["today_sec"] > 0 else "`0h 00m` (Rest day)"
 
         lol_wr = fmt_wr(s["lol_rw"], s["lol_rl"], s["lol_res"])
         val_wr = fmt_wr(s["val_rw"], s["val_rl"], s["val_res"])
+        tft_wr = fmt_wr(s["tft_rw"], s["tft_rl"], s["tft_res"])
         wr_parts = [f"🏆 **LoL Ranked WR:** {lol_wr}"]
         if s["val_games"] > 0 or (s["val_rw"] + s["val_rl"]) > 0:
             wr_parts.append(f"🎯 **Val Comp WR:** {val_wr}")
+        if s["tft_games"] > 0 or (s["tft_rw"] + s["tft_rl"]) > 0:
+            wr_parts.append(f"♟️ **TFT Top 4:** {tft_wr}")
 
         top_parts = [p for p in [fmt_top_pick(s["lol_champs"], "Top LoL"), fmt_top_pick(s["val_agents"], "Top Val")] if p]
         desc_lines = []
@@ -965,6 +1111,8 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             f"**LoL:** `{fmt_duration(s['lol_sec'])}` ({fmt_games(s['lol_games'])})",
             f"**Val:** `{fmt_duration(s['val_sec'])}` ({fmt_games(s['val_games'])})",
         ]
+        if s["tft_sec"] > 0 or s["tft_games"] > 0:
+            time_parts.append(f"**TFT:** `{fmt_duration(s['tft_sec'])}` ({fmt_games(s['tft_games'])})")
         if s["osu_sec"] > 0 or any(a.get("osu_id") for a in s["accounts"].values()):
             time_parts.append(f"**osu!:** `{fmt_duration(s['osu_sec'])}`")
         desc_lines.append(" • ".join(time_parts))
@@ -982,13 +1130,16 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
 
         acc_lines = []
         for acc_key, a in sorted(
-            s["accounts"].items(), key=lambda x: x[1]["lol_sec"] + x[1]["val_sec"] + x[1]["osu_sec"], reverse=True
+            s["accounts"].items(),
+            key=lambda x: x[1]["lol_sec"] + x[1]["val_sec"] + x[1]["tft_sec"] + x[1]["osu_sec"],
+            reverse=True,
         ):
             r = ranks_cache.get(acc_key, {})
             badges = [
                 b for b in [
                     f"LoL: {r['lol']}" if r.get("lol") else "",
                     f"Val: {r['valorant']}" if r.get("valorant") else "",
+                    f"TFT: {r['tft']}" if r.get("tft") else "",
                     f"osu!: {r['osu']}" if r.get("osu") else "",
                 ] if b
             ]
@@ -1004,6 +1155,8 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
                 game_parts.append(f"LoL: `{fmt_duration(a['lol_sec'])}`")
             if a["val_sec"] > 0 or a["val_games"] > 0:
                 game_parts.append(f"Val: `{fmt_duration(a['val_sec'])}`")
+            if a["tft_sec"] > 0 or a["tft_games"] > 0:
+                game_parts.append(f"TFT: `{fmt_duration(a['tft_sec'])}`")
             if a["osu_sec"] > 0 or a.get("osu_id"):
                 game_parts.append(f"osu!: `{fmt_duration(a['osu_sec'])}`")
             breakdown = " • ".join(game_parts) if game_parts else "`0h 00m`"
@@ -1026,8 +1179,9 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             "lol_unranked_time": f"{fmt_duration(s['lol_unranked_sec'])} ({fmt_games(s['lol_unranked_games'])})",
             "lol_aram_time": f"{fmt_duration(s['lol_aram_sec'])} ({fmt_games(s['lol_aram_games'])})",
             "val_time": f"{fmt_duration(s['val_sec'])} ({fmt_games(s['val_games'])})",
+            "tft_time": f"{fmt_duration(s['tft_sec'])} ({fmt_games(s['tft_games'])})",
             "osu_time": fmt_duration(s["osu_sec"]),
-            "lol_wr": lol_wr.replace("`", ""), "val_wr": val_wr.replace("`", ""),
+            "lol_wr": lol_wr.replace("`", ""), "val_wr": val_wr.replace("`", ""), "tft_wr": tft_wr.replace("`", ""),
             "bet": bet_status_plain,
             "bet_over_days": bet_over_days,
             "bet_max_day_sec": bet_max_day_sec,
@@ -1075,7 +1229,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         "leaderboard": [
             {
                 "name": s["name"],
-                "ytd": fmt_duration(s["lol_sec"] + s["val_sec"] + s["osu_sec"]),
+                "ytd": fmt_duration(s["lol_sec"] + s["val_sec"] + s["tft_sec"] + s["osu_sec"]),
                 "week": fmt_duration(s["week_sec"]),
             }
             for s in ranked_players
@@ -1135,6 +1289,7 @@ def main():
             print(f"[Tracker] Running initial/full backfill for {key} ({target_year})...", flush=True)
 
         fetch_lol_matches(p, history, target_year, backfill=needs_bf)
+        fetch_tft_matches(p, history, target_year, backfill=needs_bf)
         fetch_val_matches(p, history, target_year, backfill=needs_bf)
         if needs_bf:
             fetch_val_stored_matches(p, history, target_year, backfill=True)
@@ -1142,6 +1297,7 @@ def main():
             history["backfilled"] = sorted(backfilled)
 
         fetch_lol_rank(p, history)
+        fetch_tft_rank(p, history)
         fetch_val_rank(p, history)
         fetch_osu_stats(p, history, osu_token)
         save_json(HISTORY_FILE, history)
