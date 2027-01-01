@@ -70,5 +70,14 @@
     "lol_platform": "na1",
     "val_region": "na",
     "opgg_region": "na"
+  },
+  {
+    "display_name": "Jim",
+    "riot_name": "Jeem",
+    "riot_tag": "NA1",
+    "lol_routing": "americas",
+    "lol_platform": "na1",
+    "val_region": "na",
+    "opgg_region": "na"
   }
 ]
