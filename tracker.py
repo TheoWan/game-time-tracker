@@ -29,6 +29,7 @@ BET_CHALLENGERS = 2
 BET_STAKE_EACH = 1000
 BET_TOTAL_STAKE = BET_CHALLENGERS * BET_STAKE_EACH
 LOL_RANKED_QUEUES = {420, 440}  # Ranked Solo/Duo, Ranked Flex
+LOL_ARAM_QUEUE = 450
 
 
 def load_json(path: str, default):
@@ -140,7 +141,6 @@ def fetch_osu_stats(player: dict, history: dict, osu_token: str | None):
     prev = osu_state.get(key)
 
     if prev is None:
-        # First run: save baseline so lifetime hours aren't dumped into today
         osu_state[key] = {"play_time": play_time, "play_count": play_count, "osu_id": osu_id}
         print(f"[osu!] Baseline saved for {key} (id={osu_id}): {fmt_duration(play_time)} lifetime.", flush=True)
         return
@@ -280,7 +280,8 @@ def fetch_lol_matches(player: dict, history: dict, target_year: int):
             info = m_resp.json().get("info", {})
             duration = int(info.get("gameDuration", 0))
             start_ts = int(info.get("gameStartTimestamp", 0) // 1000)
-            is_ranked = info.get("queueId") in LOL_RANKED_QUEUES
+            queue_id = info.get("queueId")
+            is_ranked = queue_id in LOL_RANKED_QUEUES
 
             won = None
             champ = None
@@ -299,6 +300,7 @@ def fetch_lol_matches(player: dict, history: dict, target_year: int):
                 "game": "lol",
                 "started_at": start_ts,
                 "duration_sec": duration,
+                "queue_id": queue_id,
                 "ranked": is_ranked,
                 "won": won,
                 "champ": champ,
@@ -492,7 +494,6 @@ def fetch_val_stored_matches(player: dict, history: dict, target_year: int):
             elif team_name == "blue" and red_rounds != blue_rounds:
                 won = blue_rounds > red_rounds
 
-            # stored-matches omits exact duration; estimate ~95s/round
             if total_rounds > 0:
                 duration = total_rounds * 95
             elif "deathmatch" in mode or "escalation" in mode:
@@ -607,7 +608,11 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         account_to_owner[key] = owner
         if owner not in stats:
             stats[owner] = {
-                "name": owner, "lol_sec": 0, "lol_games": 0, "val_sec": 0, "val_games": 0,
+                "name": owner, "lol_sec": 0, "lol_games": 0,
+                "lol_ranked_sec": 0, "lol_ranked_games": 0,
+                "lol_unranked_sec": 0, "lol_unranked_games": 0,
+                "lol_aram_sec": 0, "lol_aram_games": 0,
+                "val_sec": 0, "val_games": 0,
                 "osu_sec": 0, "osu_sessions": 0,
                 "today_sec": 0, "today_wins": 0, "today_losses": 0,
                 "week_sec": 0, "week_rw": 0, "week_rl": 0,
@@ -624,7 +629,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             "osu_sec": 0, "osu_sessions": 0,
         }
 
-    shared_matches = defaultdict(dict)  # "game:mid" -> {owner: won}
+    shared_matches = defaultdict(dict)
 
     for entry_key, m in history["matches"].items():
         acc_key = m["player"]
@@ -636,6 +641,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         start_ts = m["started_at"]
         dur = m["duration_sec"]
         won = m.get("won")
+        queue_id = m.get("queue_id")
         is_ranked = m.get("ranked") is not False
         local_day = datetime.fromtimestamp(start_ts, tz=LOCAL_TZ).date()
 
@@ -660,6 +666,17 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
                 s["lol_games"] += 1
                 a["lol_sec"] += dur
                 a["lol_games"] += 1
+                if queue_id == LOL_ARAM_QUEUE:
+                    s["lol_aram_sec"] += dur
+                    s["lol_aram_games"] += 1
+                    s["lol_unranked_sec"] += dur
+                    s["lol_unranked_games"] += 1
+                elif is_ranked:
+                    s["lol_ranked_sec"] += dur
+                    s["lol_ranked_games"] += 1
+                else:
+                    s["lol_unranked_sec"] += dur
+                    s["lol_unranked_games"] += 1
             elif m["game"] == "valorant":
                 s["val_sec"] += dur
                 s["val_games"] += 1
@@ -706,7 +723,6 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             if is_ranked and won is not None:
                 s["week_rw" if won else "week_rl"] += 1
 
-    # Compute Duo / Squad WR
     duo_stats = defaultdict(lambda: {"wins": 0, "games": 0})
     for owners_map in shared_matches.values():
         if len(owners_map) < 2:
@@ -746,7 +762,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
 
         top_parts = [p for p in [fmt_top_pick(s["lol_champs"], "Top LoL"), fmt_top_pick(s["val_agents"], "Top Val")] if p]
         desc_lines = []
-        embed_color = 3447003  # Blue default
+        embed_color = 3447003
         bet_status_plain = ""
 
         if is_limit:
@@ -800,6 +816,14 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             time_parts.append(f"**osu!:** `{fmt_duration(s['osu_sec'])}`")
         desc_lines.append(" • ".join(time_parts))
 
+        lol_split_parts = [
+            f"Ranked: `{fmt_duration(s['lol_ranked_sec'])}` ({fmt_games(s['lol_ranked_games'])})",
+            f"Unranked: `{fmt_duration(s['lol_unranked_sec'])}` ({fmt_games(s['lol_unranked_games'])})",
+        ]
+        if s["lol_aram_games"] > 0:
+            lol_split_parts.append(f"ARAM: `{fmt_duration(s['lol_aram_sec'])}` ({fmt_games(s['lol_aram_games'])})")
+        desc_lines.append("LoL Split: " + " • ".join(lol_split_parts))
+
         if top_parts:
             desc_lines.append(" • ".join(top_parts))
 
@@ -836,13 +860,15 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             "name": s["name"], "ytd": fmt_duration(total_sec), "ytd_sec": total_sec,
             "today": today_str.replace("`", ""), "week": fmt_duration(s["week_sec"]),
             "lol_time": f"{fmt_duration(s['lol_sec'])} ({fmt_games(s['lol_games'])})",
+            "lol_ranked_time": f"{fmt_duration(s['lol_ranked_sec'])} ({fmt_games(s['lol_ranked_games'])})",
+            "lol_unranked_time": f"{fmt_duration(s['lol_unranked_sec'])} ({fmt_games(s['lol_unranked_games'])})",
+            "lol_aram_time": f"{fmt_duration(s['lol_aram_sec'])} ({fmt_games(s['lol_aram_games'])})",
             "val_time": f"{fmt_duration(s['val_sec'])} ({fmt_games(s['val_games'])})",
             "osu_time": fmt_duration(s["osu_sec"]),
             "lol_wr": lol_wr.replace("`", ""), "val_wr": val_wr.replace("`", ""),
             "bet": bet_status_plain, "last_match": s["last_match"],
         }
 
-    # Weekly Awards + Duo Win Rates Embed
     group_lines = []
     if ranked_players:
         grinder = max(ranked_players, key=lambda x: x["week_sec"])
@@ -868,7 +894,7 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
         awards_embed = {
             "title": f"🏅 {year} Weekly Awards & Duos (Day {days_elapsed}/{days_in_year})",
             "description": "\n".join(group_lines),
-            "color": 15844367,  # Gold
+            "color": 15844367,
             "footer": {"text": f"True in-game time only • Updated {now_local.strftime('%Y-%m-%d %I:%M %p %Z')}"},
         }
         if DASHBOARD_URL.startswith("http"):
