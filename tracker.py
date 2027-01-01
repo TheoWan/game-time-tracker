@@ -1036,6 +1036,7 @@ def main():
     parser.add_argument("--post", action="store_true", help="Post yearly tracker to Discord")
     parser.add_argument("--year", type=int, default=None, help="Start year to fetch (default: current year)")
     parser.add_argument("--backfill", action="store_true", help="Keep paging Valorant and repair missing fields")
+    parser.add_argument("--only-player", type=str, default=None, help="Only post this player's embed to Discord")
     args = parser.parse_args()
 
     now_local = datetime.now(LOCAL_TZ)
@@ -1064,9 +1065,24 @@ def main():
     save_json(SUMMARY_FILE, summary)
 
     if args.post and DISCORD_WEBHOOK_URL:
-        resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": embeds}, timeout=15)
+        post_embeds = embeds
+        if args.only_player:
+            target = args.only_player.strip().lower()
+            header = embeds[:1]
+            player_embeds = embeds[1:-1] if len(embeds) > 2 else embeds[1:]
+            matched = [
+                e for e in player_embeds
+                if e.get("title", "").lower().startswith(f"{target} ")
+                or e.get("title", "").lower() == target
+            ]
+            if matched:
+                post_embeds = header + matched
+            else:
+                print(f"[Discord] No embed matched --only-player={args.only_player!r}; skipping post.", flush=True)
+                return
+        resp = requests.post(DISCORD_WEBHOOK_URL, json={"embeds": post_embeds}, timeout=15)
         resp.raise_for_status()
-        print(f"Posted {len(embeds)} embeds to Discord.", flush=True)
+        print(f"Posted {len(post_embeds)} embeds to Discord.", flush=True)
 
 
 if __name__ == "__main__":
