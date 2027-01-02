@@ -689,7 +689,7 @@
         .sort((a, b) => Number(b.amount) - Number(a.amount));
       const totalPot = betEntries.reduce((sum, b) => sum + Number(b.amount), 0);
       const stakeSub = betEntries.length
-        ? betEntries.map(b => `${esc(b.name)} ($${Number(b.amount).toLocaleString()})`).join(" • ")
+        ? betEntries.map(b => `${esc(b.name)} ($${Number(b.amount).toLocaleString()} USD)`).join(" • ")
         : "No challengers yet (use /bet in Discord)";
 
       if (todayStr < BET_START) {
@@ -718,7 +718,7 @@
               </div>
               <div class="stat-box">
                 <div class="stat-label">Stakes</div>
-                <div class="stat-value">±$${totalPot.toLocaleString()}</div>
+                <div class="stat-value">±$${totalPot.toLocaleString()} USD</div>
                 <div class="stat-sub">${stakeSub}</div>
               </div>
             </div>
@@ -788,7 +788,7 @@
             </div>
             <div class="stat-box">
               <div class="stat-label">${isActive ? "Stakes (Current)" : "Final Payout"}</div>
-              <div class="stat-value ${strictOk ? "ok" : "warn"}">${strictOk ? "+" : "-"}$${totalPot.toLocaleString()}</div>
+              <div class="stat-value ${strictOk ? "ok" : "warn"}">${strictOk ? "+" : "-"}$${totalPot.toLocaleString()} USD</div>
               <div class="stat-sub">${stakeSub}</div>
             </div>
           </div>
