@@ -1201,10 +1201,11 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
     group_lines = []
     if ranked_players:
         max_week = max(p["week_sec"] for p in ranked_players)
-        grinders = [p["name"] for p in ranked_players if p["week_sec"] == max_week]
-        group_lines.append(
-            f"🌿 **Touch Grass Award (7d):** {', '.join(grinders)} (`{fmt_duration(max_week)}`) — *go touch grass for once*"
-        )
+        if max_week > 0:
+            grinders = [p["name"] for p in ranked_players if p["week_sec"] == max_week]
+            group_lines.append(
+                f"🌿 **Touch Grass Award (7d):** {', '.join(grinders)} (`{fmt_duration(max_week)}`) — *go touch grass for once*"
+            )
 
         mvp_pool = [p for p in ranked_players if (p["week_rw"] + p["week_rl"]) >= 5]
         if mvp_pool:
@@ -1219,12 +1220,52 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
             )
             group_lines.append(f"👑 **Weekly MVP (5+ ranked):** {mvp_str}")
 
+        season_pool = [
+            {
+                "name": p["name"],
+                "wins": p["lol_rw"] + p["val_rw"] + p["tft_rw"],
+                "losses": p["lol_rl"] + p["val_rl"] + p["tft_rl"],
+            }
+            for p in ranked_players
+            if (p["lol_rw"] + p["lol_rl"] + p["val_rw"] + p["val_rl"] + p["tft_rw"] + p["tft_rl"]) >= 5
+        ]
+        if season_pool:
+            best_season_wr = max(p["wins"] / (p["wins"] + p["losses"]) for p in season_pool)
+            leaders = [
+                p for p in season_pool
+                if abs((p["wins"] / (p["wins"] + p["losses"])) - best_season_wr) < 1e-9
+            ]
+            leader_str = ", ".join(
+                f"{p['name']} (`{(p['wins'] / (p['wins'] + p['losses'])) * 100:.1f}%`, {p['wins']}W-{p['losses']}L)"
+                for p in leaders
+            )
+            group_lines.append(f"📈 **{year} Win Rate Leader (5+ ranked):** {leader_str}")
+
+    duo_pool = [
+        {
+            "pair": pair,
+            "games": d["games"],
+            "wins": d["wins"],
+            "win_rate": (d["wins"] / d["games"]) * 100,
+        }
+        for pair, d in duo_stats.items()
+        if d["games"] >= 5
+    ]
+    if duo_pool:
+        best_duo_wr = max(d["win_rate"] for d in duo_pool)
+        best_duos = [d for d in duo_pool if abs(d["win_rate"] - best_duo_wr) < 1e-9]
+        best_duo_str = ", ".join(
+            f"{d['pair']} (`{d['win_rate']:.1f}% WR`, {d['wins']}W-{d['games'] - d['wins']}L)"
+            for d in best_duos
+        )
+        group_lines.append(f"🤝 **Best Duo (5+ games):** {best_duo_str}")
+
     if top_duos:
         duo_str = "\n".join(
             f"> **{d['pair']}:** `{d['win_rate']:.0f}% WR` ({d['wins']}W-{d['games'] - d['wins']}L)"
             for d in top_duos
         )
-        group_lines.append(f"\n🤝 **Top Duos ({year})**\n{duo_str}")
+        group_lines.append(f"\n📊 **Duo Stats ({year})**\n{duo_str}")
 
     if group_lines:
         awards_embed = {
