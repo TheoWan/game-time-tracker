@@ -165,14 +165,6 @@
       border: 1px solid var(--border);
     }
     .progress-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
-    .pace-marker {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 2px;
-      background: #fff;
-      opacity: 0.75;
-    }
 
     .heatmap-scroll { overflow-x: auto; padding-bottom: 6px; }
     .heatmap-grid {
@@ -584,7 +576,7 @@
         const dur = Number(m.duration_sec || 0);
         const isRanked = m.ranked !== false;
 
-        // Always track combined playtime for the 1h/day bet regardless of game filter
+        // Always track combined playtime for the strict 1h/day bet regardless of game filter
         if (dStr >= BET_START && dStr < BET_END) {
           s.betSec += dur;
           s.betDailySecs[dStr] = (s.betDailySecs[dStr] || 0) + dur;
@@ -691,7 +683,6 @@
 
     function renderBetBanner(theo, todayStr) {
       const betTotalDays = daysBetween(BET_START, BET_END);
-      const betBudgetSec = betTotalDays * DAILY_LIMIT_SEC;
 
       const betEntries = Object.values(rawBets.bets || {})
         .filter(b => Number(b.amount) > 0)
@@ -706,7 +697,7 @@
         return `
           <div class="card">
             <div class="card-title">
-              <span>${esc(theo.name)}'s 1h/Day Bet (Sep 25, 2027 – Sep 25, 2028)</span>
+              <span>${esc(theo.name)}'s Strict 1h/Day Bet (Sep 25, 2027 – Sep 25, 2028)</span>
               <span class="badge badge-blue">⏳ Starts in ${daysUntil} days</span>
             </div>
             <div class="banner-grid">
@@ -721,9 +712,9 @@
                 <div class="stat-sub">Pre-bet games don't count</div>
               </div>
               <div class="stat-box">
-                <div class="stat-label">Total Bet Cap</div>
-                <div class="stat-value">${betTotalDays}h 00m</div>
-                <div class="stat-sub">1h/day for ${betTotalDays} days</div>
+                <div class="stat-label">Daily Rule</div>
+                <div class="stat-value">1h 00m / day</div>
+                <div class="stat-sub">Strict cap • No stacking (${betTotalDays} days)</div>
               </div>
               <div class="stat-box">
                 <div class="stat-label">Stakes</div>
@@ -736,15 +727,25 @@
       }
 
       const isActive = todayStr < BET_END;
+      const evalEnd = isActive ? todayStr : addDaysUTC(BET_END, -1);
       const betDaysElapsed = isActive ? daysBetween(BET_START, todayStr) + 1 : betTotalDays;
-      const paceBudgetSec = betDaysElapsed * DAILY_LIMIT_SEC;
-      const diffSec = paceBudgetSec - theo.betSec;
-      const leftSec = Math.max(0, betBudgetSec - theo.betSec);
-      const avgPerDay = theo.betSec / betDaysElapsed;
-      const isUnder = diffSec >= 0;
+
+      let overDays = 0;
+      let maxDaySec = 0;
+      let scan = BET_START;
+      while (scan <= evalEnd) {
+        const dSec = theo.betDailySecs[scan] || 0;
+        if (dSec > maxDaySec) maxDaySec = dSec;
+        if (dSec > DAILY_LIMIT_SEC) overDays++;
+        scan = addDaysUTC(scan, 1);
+      }
+
+      const todaySec = isActive ? (theo.betDailySecs[todayStr] || 0) : 0;
+      const todayLeftSec = Math.max(0, DAILY_LIMIT_SEC - todaySec);
+      const strictOk = overDays === 0;
 
       let streak = 0;
-      let cursor = isActive ? todayStr : addDaysUTC(BET_END, -1);
+      let cursor = evalEnd;
       while (cursor >= BET_START) {
         if ((theo.betDailySecs[cursor] || 0) <= DAILY_LIMIT_SEC) {
           streak++;
@@ -752,33 +753,33 @@
         } else break;
       }
 
-      const usedPct = Math.min(100, (theo.betSec / betBudgetSec) * 100);
-      const pacePct = Math.min(100, (betDaysElapsed / betTotalDays) * 100);
+      const elapsedPct = Math.min(100, (betDaysElapsed / betTotalDays) * 100);
+      const todayPct = Math.min(100, (todaySec / DAILY_LIMIT_SEC) * 100);
       const badgeText = isActive
-        ? (isUnder ? `✅ Under pace (+${fmtDuration(diffSec)} banked)` : `🚨 Over pace (-${fmtDuration(Math.abs(diffSec))})`)
-        : (theo.betSec <= betBudgetSec ? `✅ Bet Passed!` : `🚨 Bet Failed`);
+        ? (strictOk ? `✅ Strict 1h/day intact` : `🚨 Busted (${overDays}d over 1h)`)
+        : (strictOk ? `✅ Bet Passed!` : `🚨 Bet Failed (${overDays}d over 1h)`);
 
       return `
         <div class="card">
           <div class="card-title">
-            <span>${esc(theo.name)}'s 1h/Day Bet (Sep 25, 2027 – Sep 25, 2028)</span>
-            <span class="badge ${isUnder ? "badge-green" : "badge-red"}">${badgeText}</span>
+            <span>${esc(theo.name)}'s Strict 1h/Day Bet (Sep 25, 2027 – Sep 25, 2028)</span>
+            <span class="badge ${strictOk ? "badge-green" : "badge-red"}">${badgeText}</span>
           </div>
           <div class="banner-grid">
             <div class="stat-box">
-              <div class="stat-label">Bet Played</div>
-              <div class="stat-value">${fmtDuration(theo.betSec)}</div>
-              <div class="stat-sub">${fmtDuration(avgPerDay)} / day avg</div>
+              <div class="stat-label">Today's Limit</div>
+              <div class="stat-value ${todaySec <= DAILY_LIMIT_SEC ? "ok" : "warn"}">${isActive ? fmtDuration(todayLeftSec) : "Ended"}</div>
+              <div class="stat-sub">${isActive ? `${fmtDuration(todaySec)} / 1h 00m used today` : `${betTotalDays} days complete`}</div>
             </div>
             <div class="stat-box">
-              <div class="stat-label">Pace Status</div>
-              <div class="stat-value ${isUnder ? "ok" : "warn"}">${isUnder ? "+" : "-"}${fmtDuration(Math.abs(diffSec))}</div>
-              <div class="stat-sub">Pace allowance: ${fmtDuration(paceBudgetSec)}</div>
+              <div class="stat-label">Days Over 1h</div>
+              <div class="stat-value ${strictOk ? "ok" : "warn"}">${overDays}</div>
+              <div class="stat-sub">Strict cap • No stacking</div>
             </div>
             <div class="stat-box">
-              <div class="stat-label">Bet Budget Left</div>
-              <div class="stat-value">${fmtDuration(leftSec)}</div>
-              <div class="stat-sub">of ${betTotalDays}h total cap</div>
+              <div class="stat-label">Max Single Day</div>
+              <div class="stat-value ${maxDaySec <= DAILY_LIMIT_SEC ? "ok" : "warn"}">${fmtDuration(maxDaySec)}</div>
+              <div class="stat-sub">Bet total: ${fmtDuration(theo.betSec)}</div>
             </div>
             <div class="stat-box">
               <div class="stat-label">Clean-Day Streak</div>
@@ -786,19 +787,18 @@
               <div class="stat-sub">Consecutive bet days ≤ 1h</div>
             </div>
             <div class="stat-box">
-              <div class="stat-label">${isActive ? "Stakes (On Pace)" : "Final Payout"}</div>
-              <div class="stat-value ${isUnder ? "ok" : "warn"}">${isUnder ? "+" : "-"}$${totalPot.toLocaleString()}</div>
+              <div class="stat-label">${isActive ? "Stakes (Current)" : "Final Payout"}</div>
+              <div class="stat-value ${strictOk ? "ok" : "warn"}">${strictOk ? "+" : "-"}$${totalPot.toLocaleString()}</div>
               <div class="stat-sub">${stakeSub}</div>
             </div>
           </div>
           <div class="progress-wrap">
             <div class="progress-labels">
-              <span>Bet Budget Used: ${usedPct.toFixed(1)}%</span>
-              <span>Bet Elapsed Marker: ${pacePct.toFixed(1)}%</span>
+              <span>${isActive ? `Today's Cap Used: ${todayPct.toFixed(0)}%` : `Bet Progress: 100%`}</span>
+              <span>Day ${betDaysElapsed} / ${betTotalDays} (${elapsedPct.toFixed(1)}%)</span>
             </div>
             <div class="progress-track">
-              <div class="progress-fill" style="width:${usedPct}%; background:${isUnder ? "var(--green)" : "var(--red)"};"></div>
-              <div class="pace-marker" style="left:${pacePct}%;" title="Expected 1h/day pace"></div>
+              <div class="progress-fill" style="width:${isActive ? todayPct : 100}%; background:${(isActive ? todaySec <= DAILY_LIMIT_SEC : strictOk) ? "var(--green)" : "var(--red)"};"></div>
             </div>
           </div>
         </div>
