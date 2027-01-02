@@ -743,7 +743,16 @@
     function renderAwardsCard(players, topDuos, year) {
       if (!players.length) return "";
       const maxWeek = Math.max(...players.map(p => p.weekSec));
-      const grinders = players.filter(p => p.weekSec === maxWeek).map(p => esc(p.name));
+      const grinders = maxWeek > 0
+        ? players.filter(p => p.weekSec === maxWeek).map(p => esc(p.name))
+        : [];
+
+      const grassHtml = grinders.length ? `
+        <div class="stat-box">
+          <div class="stat-label">🌿 Touch Grass Award (7d)</div>
+          <div class="stat-value warn">${grinders.join(", ")}</div>
+          <div class="stat-sub">${fmtDuration(maxWeek)} • Go touch grass for once</div>
+        </div>` : "";
 
       const mvpPool = players.filter(p => (p.weekRankedWins + p.weekRankedLosses) >= 5);
       let mvpHtml = "";
@@ -776,17 +785,12 @@
           </div>
         </div>` : "";
 
+      if (!grassHtml && !mvpHtml && !duosHtml) return "";
+
       return `
         <div class="card">
           <div class="card-title"><span>🏅 ${year} Weekly Awards & Duos</span></div>
-          <div class="banner-grid" style="margin-bottom:0;">
-            <div class="stat-box">
-              <div class="stat-label">🌿 Touch Grass Award (7d)</div>
-              <div class="stat-value warn">${grinders.join(", ")}</div>
-              <div class="stat-sub">${fmtDuration(maxWeek)} • Go touch grass for once</div>
-            </div>
-            ${mvpHtml}
-          </div>
+          ${(grassHtml || mvpHtml) ? `<div class="banner-grid" style="margin-bottom:0;">${grassHtml}${mvpHtml}</div>` : ""}
           ${duosHtml}
         </div>
       `;
