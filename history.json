@@ -49,12 +49,12 @@
     "darkstar1149#GABA": {
       "lol": "Bronze IV 35 LP",
       "valorant": "Diamond 3 (35 RR)",
-      "osu": "#571,085 (1,877pp)"
+      "osu": "#571,428 (1,877pp)"
     },
     "SacredStrike#NA1": {
-      "lol": "Diamond III 8 LP",
+      "lol": "Diamond III 0 LP",
       "valorant": "Diamond 1 (6 RR)",
-      "osu": "#69,018 (5,979pp)"
+      "osu": "#69,042 (5,979pp)"
     },
     "dialgametalclaw#BABY": {
       "valorant": "Diamond 2 (41 RR)"
@@ -62,7 +62,7 @@
     "Jeem#NA1": {
       "lol": "Diamond II 75 LP",
       "valorant": "Ascendant 1 (58 RR)",
-      "osu": "#4,807 (10,961pp)"
+      "osu": "#4,810 (10,961pp)"
     },
     "forbiddentaboo#na1": {
       "lol": "Emerald III 96 LP"
@@ -88,17 +88,17 @@
     },
     "StaticAura#NA1": {
       "lol": "Gold III 15 LP",
-      "osu": "#1,523,658 (361pp)"
+      "osu": "#1,524,726 (361pp)"
     },
     "mint#tiny": {
       "lol": "Silver IV 24 LP",
       "valorant": "Platinum 1 (0 RR)",
-      "osu": "#456,404 (2,298pp)"
+      "osu": "#456,662 (2,298pp)"
     },
     "pwee#1421": {
       "lol": "Silver IV 21 LP",
       "valorant": "Diamond 1 (0 RR)",
-      "osu": "#396,067 (2,569pp)"
+      "osu": "#396,273 (2,569pp)"
     },
     "UnspokenDG#NA1": {
       "lol": "Gold III 69 LP"
@@ -122820,6 +122820,216 @@
       "kills": 4,
       "deaths": 4,
       "assists": 8
+    },
+    "SacredStrike#NA1:lol:NA1_5710053211": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798859081,
+      "duration_sec": 1493,
+      "queue_id": 420,
+      "ranked": true,
+      "won": false,
+      "champ": "Xerath",
+      "kills": 5,
+      "deaths": 10,
+      "assists": 10
+    },
+    "SacredStrike#NA1:lol:NA1_5710022448": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798857156,
+      "duration_sec": 1559,
+      "queue_id": 420,
+      "ranked": true,
+      "won": true,
+      "champ": "Nautilus",
+      "kills": 2,
+      "deaths": 7,
+      "assists": 18
+    },
+    "SacredStrike#NA1:lol:NA1_5709986325": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798854362,
+      "duration_sec": 2514,
+      "queue_id": 420,
+      "ranked": true,
+      "won": true,
+      "champ": "Poppy",
+      "kills": 0,
+      "deaths": 13,
+      "assists": 34
+    },
+    "SacredStrike#NA1:lol:NA1_5709953608": {
+      "player": "SacredStrike#NA1",
+      "game": "lol",
+      "started_at": 1798851986,
+      "duration_sec": 1899,
+      "queue_id": 420,
+      "ranked": true,
+      "won": false,
+      "champ": "Nautilus",
+      "kills": 2,
+      "deaths": 7,
+      "assists": 16
+    },
+    "Jeem#NA1:lol:NA1_5710098286": {
+      "player": "Jeem#NA1",
+      "game": "lol",
+      "started_at": 1798862387,
+      "duration_sec": 1317,
+      "queue_id": 710,
+      "ranked": false,
+      "won": true,
+      "champ": "Galio",
+      "kills": 7,
+      "deaths": 2,
+      "assists": 12
+    },
+    "Jeem#NA1:lol:NA1_5710063106": {
+      "player": "Jeem#NA1",
+      "game": "lol",
+      "started_at": 1798859945,
+      "duration_sec": 1691,
+      "queue_id": 710,
+      "ranked": false,
+      "won": false,
+      "champ": "Sion",
+      "kills": 9,
+      "deaths": 4,
+      "assists": 9
+    },
+    "Jeem#NA1:lol:NA1_5710024850": {
+      "player": "Jeem#NA1",
+      "game": "lol",
+      "started_at": 1798856985,
+      "duration_sec": 2479,
+      "queue_id": 710,
+      "ranked": false,
+      "won": false,
+      "champ": "Aurora",
+      "kills": 8,
+      "deaths": 5,
+      "assists": 15
+    },
+    "Jeem#NA1:lol:NA1_5709987674": {
+      "player": "Jeem#NA1",
+      "game": "lol",
+      "started_at": 1798854939,
+      "duration_sec": 1486,
+      "queue_id": 710,
+      "ranked": false,
+      "won": true,
+      "champ": "Sylas",
+      "kills": 17,
+      "deaths": 4,
+      "assists": 4
+    },
+    "Jeem#NA1:lol:NA1_5709963345": {
+      "player": "Jeem#NA1",
+      "game": "lol",
+      "started_at": 1798852850,
+      "duration_sec": 1561,
+      "queue_id": 710,
+      "ranked": false,
+      "won": false,
+      "champ": "Chogath",
+      "kills": 9,
+      "deaths": 6,
+      "assists": 9
+    },
+    "UnspokenDG#NA1:lol:NA1_5710098286": {
+      "player": "UnspokenDG#NA1",
+      "game": "lol",
+      "started_at": 1798862387,
+      "duration_sec": 1317,
+      "queue_id": 710,
+      "ranked": false,
+      "won": true,
+      "champ": "Jhin",
+      "kills": 14,
+      "deaths": 0,
+      "assists": 8
+    },
+    "UnspokenDG#NA1:lol:NA1_5710063106": {
+      "player": "UnspokenDG#NA1",
+      "game": "lol",
+      "started_at": 1798859945,
+      "duration_sec": 1691,
+      "queue_id": 710,
+      "ranked": false,
+      "won": false,
+      "champ": "Kaisa",
+      "kills": 2,
+      "deaths": 8,
+      "assists": 3
+    },
+    "UnspokenDG#NA1:lol:NA1_5710024850": {
+      "player": "UnspokenDG#NA1",
+      "game": "lol",
+      "started_at": 1798856985,
+      "duration_sec": 2479,
+      "queue_id": 710,
+      "ranked": false,
+      "won": false,
+      "champ": "Xayah",
+      "kills": 8,
+      "deaths": 7,
+      "assists": 15
+    },
+    "UnspokenDG#NA1:lol:NA1_5709987674": {
+      "player": "UnspokenDG#NA1",
+      "game": "lol",
+      "started_at": 1798854939,
+      "duration_sec": 1486,
+      "queue_id": 710,
+      "ranked": false,
+      "won": true,
+      "champ": "Xayah",
+      "kills": 6,
+      "deaths": 2,
+      "assists": 13
+    },
+    "UnspokenDG#NA1:lol:NA1_5709963345": {
+      "player": "UnspokenDG#NA1",
+      "game": "lol",
+      "started_at": 1798852850,
+      "duration_sec": 1561,
+      "queue_id": 710,
+      "ranked": false,
+      "won": false,
+      "champ": "Xayah",
+      "kills": 3,
+      "deaths": 6,
+      "assists": 3
     }
-  }
+  },
+  "backfilled": [
+    "2027:China#Wan",
+    "2027:Hacks88#NA1",
+    "2027:Jeem#NA1",
+    "2027:KenGG#Hope",
+    "2027:Mikla#slurp",
+    "2027:Ouro Kronii#xHope",
+    "2027:PhiliusCornhole#C0QQ",
+    "2027:SacredStrike#NA1",
+    "2027:StaticAura#NA1",
+    "2027:Thien sama#NA1",
+    "2027:Trell1337#NA1",
+    "2027:UnspokenDG#NA1",
+    "2027:darkstar1149#GABA",
+    "2027:dialgametalclaw#BABY",
+    "2027:forbiddentaboo#na1",
+    "2027:holo#awoo",
+    "2027:iNoob5GS#NA1",
+    "2027:kuromi#cutie",
+    "2027:mazu#1141",
+    "2027:mint#tiny",
+    "2027:mochijlin#happy",
+    "2027:moocop#NA1",
+    "2027:pwee#1421",
+    "2027:racks99#NA1",
+    "2027:xDeadlySmilex#NA1",
+    "2027:\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU"
+  ]
 }
