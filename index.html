@@ -464,6 +464,41 @@
       return `${esc(name)} (${d.games}g${wr ? " • " + wr : ""} • ${kda})`;
     }
 
+    function rankBadge(prefix, rankStr) {
+      const r = String(rankStr || "").toLowerCase();
+      let style = "background:var(--blue-soft); color:var(--blue);";
+
+      if (r.startsWith("iron")) {
+        style = "background:rgba(156,163,175,0.16); color:#9ca3af;";
+      } else if (r.startsWith("bronze")) {
+        style = "background:rgba(205,127,50,0.18); color:#d98a4e;";
+      } else if (r.startsWith("silver")) {
+        style = "background:rgba(203,213,225,0.16); color:#cbd5e1;";
+      } else if (r.startsWith("gold")) {
+        style = "background:rgba(250,204,21,0.16); color:#facc15;";
+      } else if (r.startsWith("platinum")) {
+        style = "background:rgba(45,212,191,0.16); color:#2dd4bf;";
+      } else if (r.startsWith("emerald")) {
+        style = "background:rgba(34,197,94,0.16); color:#22c55e;";
+      } else if (r.startsWith("ascendant")) {
+        style = "background:rgba(16,185,129,0.18); color:#10b981;";
+      } else if (r.startsWith("diamond")) {
+        style = "background:rgba(96,165,250,0.18); color:#60a5fa;";
+      } else if (r.startsWith("master")) {
+        style = "background:rgba(192,132,252,0.18); color:#c084fc;";
+      } else if (r.startsWith("grandmaster")) {
+        style = "background:rgba(248,113,113,0.18); color:#f87171;";
+      } else if (r.startsWith("immortal")) {
+        style = "background:rgba(251,113,133,0.18); color:#fb7185;";
+      } else if (r.startsWith("challenger")) {
+        style = "background:rgba(56,189,248,0.20); color:#fde047; border:1px solid rgba(253,224,71,0.45);";
+      } else if (r.startsWith("radiant")) {
+        style = "background:rgba(254,240,138,0.20); color:#fef08a; border:1px solid rgba(254,240,138,0.45);";
+      }
+
+      return `<span class="badge" style="${style}">${esc(prefix)}: ${esc(rankStr)}</span>`;
+    }
+
     function computeYearData(year, gameFilter) {
       const nowSec = Math.floor(Date.now() / 1000);
       const todayStr = toLocalDateStr(nowSec);
@@ -988,9 +1023,9 @@
               const accTotal = a.lolSec + a.valSec + a.tftSec;
               const r = ranksCache[accKey] || {};
               const badges = [];
-              if (r.lol && (selectedGame === "ALL" || selectedGame === "lol")) badges.push(`<span class="badge badge-blue">LoL: ${esc(r.lol)}</span>`);
-              if (r.tft && (selectedGame === "ALL" || selectedGame === "tft")) badges.push(`<span class="badge badge-purple">TFT: ${esc(r.tft)}</span>`);
-              if (r.valorant && (selectedGame === "ALL" || selectedGame === "valorant")) badges.push(`<span class="badge badge-red">Val: ${esc(r.valorant)}</span>`);
+              if (r.lol && (selectedGame === "ALL" || selectedGame === "lol")) badges.push(rankBadge("LoL", r.lol));
+              if (r.tft && (selectedGame === "ALL" || selectedGame === "tft")) badges.push(rankBadge("TFT", r.tft));
+              if (r.valorant && (selectedGame === "ALL" || selectedGame === "valorant")) badges.push(rankBadge("Val", r.valorant));
               const hasLol = (selectedGame === "ALL" || selectedGame === "lol") && (a.lolGames > 0 || Boolean(r.lol));
               const hasVal = (selectedGame === "ALL" || selectedGame === "valorant") && (a.valGames > 0 || Boolean(r.valorant));
               const hasTft = (selectedGame === "ALL" || selectedGame === "tft") && (a.tftGames > 0 || Boolean(r.tft));
