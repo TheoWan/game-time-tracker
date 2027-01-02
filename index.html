@@ -742,20 +742,30 @@
 
     function renderAwardsCard(players, topDuos, year) {
       if (!players.length) return "";
-      const grinder = [...players].sort((a, b) => b.weekSec - a.weekSec)[0];
-      const grass = [...players].sort((a, b) => a.weekSec - b.weekSec)[0];
-      const mvpPool = players.filter(p => (p.weekRankedWins + p.weekRankedLosses) >= 5);
-      const mvp = mvpPool.sort((a, b) =>
-        (b.weekRankedWins / (b.weekRankedWins + b.weekRankedLosses)) -
-        (a.weekRankedWins / (a.weekRankedWins + a.weekRankedLosses))
-      )[0];
+      const maxWeek = Math.max(...players.map(p => p.weekSec));
+      const grinders = players.filter(p => p.weekSec === maxWeek).map(p => esc(p.name));
 
-      const mvpHtml = mvp ? `
-        <div class="stat-box">
-          <div class="stat-label">👑 Weekly MVP (5+ Ranked)</div>
-          <div class="stat-value ok">${esc(mvp.name)}</div>
-          <div class="stat-sub">${((mvp.weekRankedWins / (mvp.weekRankedWins + mvp.weekRankedLosses)) * 100).toFixed(1)}% (${mvp.weekRankedWins}W-${mvp.weekRankedLosses}L)</div>
-        </div>` : "";
+      const minWeek = Math.min(...players.map(p => p.weekSec));
+      const grasses = players.filter(p => p.weekSec === minWeek).map(p => esc(p.name));
+
+      const mvpPool = players.filter(p => (p.weekRankedWins + p.weekRankedLosses) >= 5);
+      let mvpHtml = "";
+      if (mvpPool.length) {
+        const bestWr = Math.max(...mvpPool.map(p => p.weekRankedWins / (p.weekRankedWins + p.weekRankedLosses)));
+        const mvps = mvpPool.filter(
+          p => Math.abs((p.weekRankedWins / (p.weekRankedWins + p.weekRankedLosses)) - bestWr) < 1e-9
+        );
+        const mvpNames = mvps.map(p => esc(p.name)).join(", ");
+        const mvpSub = mvps.length === 1
+          ? `${(bestWr * 100).toFixed(1)}% (${mvps[0].weekRankedWins}W-${mvps[0].weekRankedLosses}L)`
+          : `${(bestWr * 100).toFixed(1)}% (${mvps.map(p => `${esc(p.name)}: ${p.weekRankedWins}W-${p.weekRankedLosses}L`).join(" • ")})`;
+        mvpHtml = `
+          <div class="stat-box">
+            <div class="stat-label">👑 Weekly MVP (5+ Ranked)</div>
+            <div class="stat-value ok">${mvpNames}</div>
+            <div class="stat-sub">${mvpSub}</div>
+          </div>`;
+      }
 
       const duosHtml = topDuos.length ? `
         <div style="margin-top:14px;">
@@ -775,13 +785,13 @@
           <div class="banner-grid" style="margin-bottom:0;">
             <div class="stat-box">
               <div class="stat-label">🔥 Biggest Grinder (7d)</div>
-              <div class="stat-value">${esc(grinder.name)}</div>
-              <div class="stat-sub">${fmtDuration(grinder.weekSec)}</div>
+              <div class="stat-value">${grinders.join(", ")}</div>
+              <div class="stat-sub">${fmtDuration(maxWeek)}</div>
             </div>
             <div class="stat-box">
               <div class="stat-label">🌿 Touch Grass Award (7d)</div>
-              <div class="stat-value">${esc(grass.name)}</div>
-              <div class="stat-sub">${fmtDuration(grass.weekSec)}</div>
+              <div class="stat-value">${grasses.join(", ")}</div>
+              <div class="stat-sub">${fmtDuration(minWeek)}</div>
             </div>
             ${mvpHtml}
           </div>
