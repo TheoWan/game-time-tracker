@@ -1199,17 +1199,25 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
 
     group_lines = []
     if ranked_players:
-        grinder = max(ranked_players, key=lambda x: x["week_sec"])
-        grass = min(ranked_players, key=lambda x: x["week_sec"])
+        max_week = max(p["week_sec"] for p in ranked_players)
+        grinders = [p["name"] for p in ranked_players if p["week_sec"] == max_week]
+        min_week = min(p["week_sec"] for p in ranked_players)
+        grasses = [p["name"] for p in ranked_players if p["week_sec"] == min_week]
+        group_lines.append(f"🔥 **Biggest Grinder (7d):** {', '.join(grinders)} (`{fmt_duration(max_week)}`)")
+        group_lines.append(f"🌿 **Touch Grass Award (7d):** {', '.join(grasses)} (`{fmt_duration(min_week)}`)")
+
         mvp_pool = [p for p in ranked_players if (p["week_rw"] + p["week_rl"]) >= 5]
-        group_lines.append(f"🔥 **Biggest Grinder (7d):** {grinder['name']} (`{fmt_duration(grinder['week_sec'])}`)")
-        group_lines.append(f"🌿 **Touch Grass Award (7d):** {grass['name']} (`{fmt_duration(grass['week_sec'])}`)")
         if mvp_pool:
-            mvp = max(mvp_pool, key=lambda x: x["week_rw"] / (x["week_rw"] + x["week_rl"]))
-            mvp_wr = (mvp["week_rw"] / (mvp["week_rw"] + mvp["week_rl"])) * 100
-            group_lines.append(
-                f"👑 **Weekly MVP (5+ ranked):** {mvp['name']} (`{mvp_wr:.1f}%`, {mvp['week_rw']}W-{mvp['week_rl']}L)"
+            best_wr = max(p["week_rw"] / (p["week_rw"] + p["week_rl"]) for p in mvp_pool)
+            mvps = [
+                p for p in mvp_pool
+                if abs((p["week_rw"] / (p["week_rw"] + p["week_rl"])) - best_wr) < 1e-9
+            ]
+            mvp_str = ", ".join(
+                f"{p['name']} (`{(p['week_rw'] / (p['week_rw'] + p['week_rl'])) * 100:.1f}%`, {p['week_rw']}W-{p['week_rl']}L)"
+                for p in mvps
             )
+            group_lines.append(f"👑 **Weekly MVP (5+ ranked):** {mvp_str}")
 
     if top_duos:
         duo_str = "\n".join(
