@@ -101,6 +101,35 @@
       gap: 8px;
     }
 
+    .tab-bar {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--card-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .tab-btn:hover {
+      color: var(--text);
+      border-color: var(--blue);
+    }
+    .tab-btn.active {
+      background: var(--blue-soft);
+      color: var(--blue);
+      border-color: var(--blue);
+    }
+
     .banner-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -361,6 +390,7 @@
     let selectedYear = null;
     let selectedPlayer = "ALL"; // Default = "All"
     let selectedGame = "ALL";   // Default = "All Games"
+    let selectedAwardsTab = "awards"; // "awards" | "duos"
 
     const dateFmt = new Intl.DateTimeFormat("en-CA", {
       timeZone: LOCAL_TZ,
@@ -808,25 +838,52 @@
           </div>`;
       }
 
-      const duosHtml = topDuos.length ? `
-        <div style="margin-top:14px;">
-          <div class="stat-label" style="margin-bottom:8px;">🤝 Top Duos (${year})</div>
-          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+      const duoPool = topDuos.filter(d => d.games >= 5);
+      let bestDuoHtml = "";
+      if (duoPool.length) {
+        const bestDuoWr = Math.max(...duoPool.map(d => d.wins / d.games));
+        const bestDuos = duoPool.filter(d => Math.abs((d.wins / d.games) - bestDuoWr) < 1e-9);
+        const duoNames = bestDuos.map(d => esc(d.pair)).join(", ");
+        const duoSub = bestDuos.length === 1
+          ? `${Math.round(bestDuoWr * 100)}% WR (${bestDuos[0].wins}W-${bestDuos[0].games - bestDuos[0].wins}L)`
+          : `${Math.round(bestDuoWr * 100)}% WR (${bestDuos.map(d => `${esc(d.pair)}: ${d.wins}W-${d.games - d.wins}L`).join(" • ")})`;
+        bestDuoHtml = `
+          <div class="stat-box">
+            <div class="stat-label">🤝 Best Duo (5+ Games)</div>
+            <div class="stat-value ok">${duoNames}</div>
+            <div class="stat-sub">${duoSub}</div>
+          </div>`;
+      }
+
+      const hasAwards = Boolean(grassHtml || mvpHtml || bestDuoHtml);
+      const hasDuos = topDuos.length > 0;
+      if (!hasAwards && !hasDuos) return "";
+
+      const awardsTabContent = hasAwards
+        ? `<div class="banner-grid" style="margin-bottom:0;">${grassHtml}${mvpHtml}${bestDuoHtml}</div>`
+        : `<div class="empty-state" style="padding:18px 10px;">No awards yet for this filter.</div>`;
+
+      const duosTabContent = hasDuos
+        ? `<div style="display:flex; flex-wrap:wrap; gap:8px;">
             ${topDuos.map(d => `
               <span class="badge badge-blue">
                 ${esc(d.pair)}: ${Math.round((d.wins / d.games) * 100)}% WR (${d.wins}W-${d.games - d.wins}L)
               </span>
             `).join("")}
-          </div>
-        </div>` : "";
-
-      if (!grassHtml && !mvpHtml && !duosHtml) return "";
+          </div>`
+        : `<div class="empty-state" style="padding:18px 10px;">No duo games recorded yet for ${year}.</div>`;
 
       return `
         <div class="card">
-          <div class="card-title"><span>🏅 ${year} Weekly Awards & Duos</span></div>
-          ${(grassHtml || mvpHtml) ? `<div class="banner-grid" style="margin-bottom:0;">${grassHtml}${mvpHtml}</div>` : ""}
-          ${duosHtml}
+          <div class="tab-bar" role="tablist">
+            <button type="button" class="tab-btn ${selectedAwardsTab === "awards" ? "active" : ""}" data-awards-tab="awards">
+              🏅 Weekly Awards
+            </button>
+            <button type="button" class="tab-btn ${selectedAwardsTab === "duos" ? "active" : ""}" data-awards-tab="duos">
+              📊 Duo Stats (${year})
+            </button>
+          </div>
+          ${selectedAwardsTab === "awards" ? awardsTabContent : duosTabContent}
         </div>
       `;
     }
@@ -1141,6 +1198,13 @@
       `;
 
       document.getElementById("app").innerHTML = html;
+
+      document.querySelectorAll("[data-awards-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedAwardsTab = btn.getAttribute("data-awards-tab");
+          renderDashboard();
+        });
+      });
 
       document.getElementById("playerSelect").addEventListener("change", (e) => {
         selectedPlayer = e.target.value;
