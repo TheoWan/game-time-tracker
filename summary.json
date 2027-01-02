@@ -1,14 +1,43 @@
 {
-  "updated_at": "2027-01-01 11:48 PM CST",
+  "updated_at": "2027-01-02 03:51 AM CST",
   "year": 2027,
   "dashboard_url": "https://theowan.github.io/game-time-tracker/?year=2027",
   "players": {
+    "jim": {
+      "name": "Jim",
+      "ytd": "5h 46m",
+      "ytd_sec": 20790,
+      "today": "1h 27m",
+      "week": "6h 19m",
+      "lol_time": "2h 22m (5 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "2h 22m (5 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "tft_time": "0h 00m (0 games)",
+      "osu_time": "3h 24m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "tft_wr": "N/A",
+      "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
+      "last_match": {
+        "game": "osu",
+        "champ": "67 plays",
+        "won": null,
+        "ranked": false,
+        "duration_sec": 5251,
+        "started_at": 1798883299,
+        "kda": "0/0/0"
+      }
+    },
     "alan": {
       "name": "Alan",
       "ytd": "5h 19m",
       "ytd_sec": 19156,
-      "today": "5h 19m (5W-5L)",
-      "week": "28h 33m",
+      "today": "0h 00m (Rest day)",
+      "week": "28h 02m",
       "lol_time": "4h 54m (10 games)",
       "lol_ranked_time": "4h 54m (10 games)",
       "lol_unranked_time": "0h 00m (0 games)",
@@ -32,40 +61,11 @@
         "kda": "5/10/10"
       }
     },
-    "jim": {
-      "name": "Jim",
-      "ytd": "4h 18m",
-      "ytd_sec": 15539,
-      "today": "4h 18m (2W-3L)",
-      "week": "4h 52m",
-      "lol_time": "2h 22m (5 games)",
-      "lol_ranked_time": "0h 00m (0 games)",
-      "lol_unranked_time": "2h 22m (5 games)",
-      "lol_aram_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
-      "tft_time": "0h 00m (0 games)",
-      "osu_time": "1h 56m",
-      "lol_wr": "N/A",
-      "val_wr": "N/A",
-      "tft_wr": "N/A",
-      "bet": "",
-      "bet_over_days": 0,
-      "bet_max_day_sec": 0,
-      "last_match": {
-        "game": "lol",
-        "champ": "Galio",
-        "won": true,
-        "ranked": false,
-        "duration_sec": 1317,
-        "started_at": 1798862387,
-        "kda": "7/2/12"
-      }
-    },
     "unspoken": {
       "name": "Unspoken",
       "ytd": "3h 41m",
       "ytd_sec": 13319,
-      "today": "3h 41m (4W-4L)",
+      "today": "0h 00m (Rest day)",
       "week": "5h 11m",
       "lol_time": "3h 41m (8 games)",
       "lol_ranked_time": "1h 19m (3 games)",
@@ -90,12 +90,70 @@
         "kda": "14/0/8"
       }
     },
+    "minty": {
+      "name": "Minty",
+      "ytd": "1h 07m",
+      "ytd_sec": 4068,
+      "today": "1h 07m",
+      "week": "1h 07m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 00m (0 games)",
+      "tft_time": "0h 00m (0 games)",
+      "osu_time": "1h 07m",
+      "lol_wr": "N/A",
+      "val_wr": "N/A",
+      "tft_wr": "N/A",
+      "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
+      "last_match": {
+        "game": "osu",
+        "champ": "44 plays",
+        "won": null,
+        "ranked": false,
+        "duration_sec": 4068,
+        "started_at": 1798883375,
+        "kda": "0/0/0"
+      }
+    },
+    "mochi": {
+      "name": "Mochi",
+      "ytd": "0h 29m",
+      "ytd_sec": 1764,
+      "today": "0h 29m (1W-0L)",
+      "week": "1h 15m",
+      "lol_time": "0h 00m (0 games)",
+      "lol_ranked_time": "0h 00m (0 games)",
+      "lol_unranked_time": "0h 00m (0 games)",
+      "lol_aram_time": "0h 00m (0 games)",
+      "val_time": "0h 29m (1 game)",
+      "tft_time": "0h 00m (0 games)",
+      "osu_time": "0h 00m",
+      "lol_wr": "N/A",
+      "val_wr": "100.0% (1W - 0L)",
+      "tft_wr": "N/A",
+      "bet": "",
+      "bet_over_days": 0,
+      "bet_max_day_sec": 0,
+      "last_match": {
+        "game": "valorant",
+        "champ": "Killjoy",
+        "won": true,
+        "ranked": true,
+        "duration_sec": 1764,
+        "started_at": 1798880727,
+        "kda": "9/11/12"
+      }
+    },
     "theo": {
       "name": "Theo",
       "ytd": "0h 00m",
       "ytd_sec": 0,
       "today": "0h 00m (Rest day)",
-      "week": "9h 10m",
+      "week": "6h 44m",
       "lol_time": "0h 00m (0 games)",
       "lol_ranked_time": "0h 00m (0 games)",
       "lol_unranked_time": "0h 00m (0 games)",
@@ -106,7 +164,7 @@
       "lol_wr": "N/A",
       "val_wr": "N/A",
       "tft_wr": "N/A",
-      "bet": "Starts Sep 25, 2027 (in 267 days) \u2022 Strict 1h/day (no stacking)",
+      "bet": "Starts Sep 25, 2027 (in 266 days) \u2022 Strict 1h/day (no stacking)",
       "bet_over_days": 0,
       "bet_max_day_sec": 0,
       "last_match": {
@@ -182,7 +240,7 @@
       "ytd": "0h 00m",
       "ytd_sec": 0,
       "today": "0h 00m (Rest day)",
-      "week": "8h 42m",
+      "week": "6h 56m",
       "lol_time": "0h 00m (0 games)",
       "lol_ranked_time": "0h 00m (0 games)",
       "lol_unranked_time": "0h 00m (0 games)",
@@ -380,35 +438,6 @@
         "kda": "5/14/10"
       }
     },
-    "minty": {
-      "name": "Minty",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
-      "today": "0h 00m (Rest day)",
-      "week": "0h 00m",
-      "lol_time": "0h 00m (0 games)",
-      "lol_ranked_time": "0h 00m (0 games)",
-      "lol_unranked_time": "0h 00m (0 games)",
-      "lol_aram_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
-      "tft_time": "0h 00m (0 games)",
-      "osu_time": "0h 00m",
-      "lol_wr": "N/A",
-      "val_wr": "N/A",
-      "tft_wr": "N/A",
-      "bet": "",
-      "bet_over_days": 0,
-      "bet_max_day_sec": 0,
-      "last_match": {
-        "game": "lol",
-        "champ": "Zyra",
-        "won": false,
-        "ranked": true,
-        "duration_sec": 2249,
-        "started_at": 1798165226,
-        "kda": "5/10/10"
-      }
-    },
     "pwee": {
       "name": "Pwee",
       "ytd": "0h 00m",
@@ -524,35 +553,6 @@
         "started_at": 1797577726,
         "kda": "9/6/9"
       }
-    },
-    "mochi": {
-      "name": "Mochi",
-      "ytd": "0h 00m",
-      "ytd_sec": 0,
-      "today": "0h 00m (Rest day)",
-      "week": "2h 31m",
-      "lol_time": "0h 00m (0 games)",
-      "lol_ranked_time": "0h 00m (0 games)",
-      "lol_unranked_time": "0h 00m (0 games)",
-      "lol_aram_time": "0h 00m (0 games)",
-      "val_time": "0h 00m (0 games)",
-      "tft_time": "0h 00m (0 games)",
-      "osu_time": "0h 00m",
-      "lol_wr": "N/A",
-      "val_wr": "N/A",
-      "tft_wr": "N/A",
-      "bet": "",
-      "bet_over_days": 0,
-      "bet_max_day_sec": 0,
-      "last_match": {
-        "game": "valorant",
-        "champ": "Killjoy",
-        "won": false,
-        "ranked": false,
-        "duration_sec": 712,
-        "started_at": 1798614619,
-        "kda": "4/6/1"
-      }
     }
   },
   "duos": [
@@ -565,14 +565,14 @@
   ],
   "leaderboard": [
     {
-      "name": "Alan",
-      "ytd": "5h 19m",
-      "week": "28h 33m"
+      "name": "Jim",
+      "ytd": "5h 46m",
+      "week": "6h 19m"
     },
     {
-      "name": "Jim",
-      "ytd": "4h 18m",
-      "week": "4h 52m"
+      "name": "Alan",
+      "ytd": "5h 19m",
+      "week": "28h 02m"
     },
     {
       "name": "Unspoken",
@@ -580,9 +580,19 @@
       "week": "5h 11m"
     },
     {
+      "name": "Minty",
+      "ytd": "1h 07m",
+      "week": "1h 07m"
+    },
+    {
+      "name": "Mochi",
+      "ytd": "0h 29m",
+      "week": "1h 15m"
+    },
+    {
       "name": "Theo",
       "ytd": "0h 00m",
-      "week": "9h 10m"
+      "week": "6h 44m"
     },
     {
       "name": "Kenji",
@@ -597,7 +607,7 @@
     {
       "name": "Wes",
       "ytd": "0h 00m",
-      "week": "8h 42m"
+      "week": "6h 56m"
     },
     {
       "name": "Kevin",
@@ -630,11 +640,6 @@
       "week": "0h 00m"
     },
     {
-      "name": "Minty",
-      "ytd": "0h 00m",
-      "week": "0h 00m"
-    },
-    {
       "name": "Pwee",
       "ytd": "0h 00m",
       "week": "0h 56m"
@@ -653,11 +658,6 @@
       "name": "Colin",
       "ytd": "0h 00m",
       "week": "0h 00m"
-    },
-    {
-      "name": "Mochi",
-      "ytd": "0h 00m",
-      "week": "2h 31m"
     }
   ]
 }
