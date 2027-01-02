@@ -838,6 +838,32 @@
           </div>`;
       }
 
+      const seasonPool = players
+        .map(p => ({
+          name: p.name,
+          wins: p.lolRankedWins + p.valRankedWins + p.tftRankedWins,
+          losses: p.lolRankedLosses + p.valRankedLosses + p.tftRankedLosses,
+        }))
+        .filter(p => (p.wins + p.losses) >= 5);
+
+      let seasonWrHtml = "";
+      if (seasonPool.length) {
+        const bestSeasonWr = Math.max(...seasonPool.map(p => p.wins / (p.wins + p.losses)));
+        const leaders = seasonPool.filter(
+          p => Math.abs((p.wins / (p.wins + p.losses)) - bestSeasonWr) < 1e-9
+        );
+        const leaderNames = leaders.map(p => esc(p.name)).join(", ");
+        const leaderSub = leaders.length === 1
+          ? `${(bestSeasonWr * 100).toFixed(1)}% (${leaders[0].wins}W-${leaders[0].losses}L)`
+          : `${(bestSeasonWr * 100).toFixed(1)}% (${leaders.map(p => `${esc(p.name)}: ${p.wins}W-${p.losses}L`).join(" • ")})`;
+        seasonWrHtml = `
+          <div class="stat-box">
+            <div class="stat-label">📈 ${year} Win Rate Leader (5+ Ranked)</div>
+            <div class="stat-value ok">${leaderNames}</div>
+            <div class="stat-sub">${leaderSub}</div>
+          </div>`;
+      }
+
       const duoPool = topDuos.filter(d => d.games >= 5);
       let bestDuoHtml = "";
       if (duoPool.length) {
@@ -855,12 +881,12 @@
           </div>`;
       }
 
-      const hasAwards = Boolean(grassHtml || mvpHtml || bestDuoHtml);
+      const hasAwards = Boolean(grassHtml || mvpHtml || seasonWrHtml || bestDuoHtml);
       const hasDuos = topDuos.length > 0;
       if (!hasAwards && !hasDuos) return "";
 
       const awardsTabContent = hasAwards
-        ? `<div class="banner-grid" style="margin-bottom:0;">${grassHtml}${mvpHtml}${bestDuoHtml}</div>`
+        ? `<div class="banner-grid" style="margin-bottom:0;">${grassHtml}${mvpHtml}${seasonWrHtml}${bestDuoHtml}</div>`
         : `<div class="empty-state" style="padding:18px 10px;">No awards yet for this filter.</div>`;
 
       const duosTabContent = hasDuos
