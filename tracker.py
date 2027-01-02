@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 RIOT_API_KEY = os.getenv("RIOT_API_KEY", "").strip()
+TFT_API_KEY = os.getenv("TFT_API_KEY", "").strip() or RIOT_API_KEY
 HENRIK_API_KEY = os.getenv("HENRIK_API_KEY", "").strip()
 OSU_CLIENT_ID = os.getenv("OSU_CLIENT_ID", "").strip()
 OSU_CLIENT_SECRET = os.getenv("OSU_CLIENT_SECRET", "").strip()
@@ -251,7 +252,7 @@ def fetch_lol_rank(player: dict, history: dict):
 
 
 def fetch_tft_rank(player: dict, history: dict):
-    if not RIOT_API_KEY:
+    if not TFT_API_KEY:
         return
     key = f"{player['riot_name']}#{player['riot_tag']}"
     puuid = history["puuids"].get(key)
@@ -259,7 +260,7 @@ def fetch_tft_rank(player: dict, history: dict):
         return
     platform = player.get("lol_platform", "na1")
     url = f"https://{platform}.api.riotgames.com/tft/league/v1/by-puuid/{puuid}"
-    resp = riot_get(url, headers={"X-Riot-Token": RIOT_API_KEY})
+    resp = riot_get(url, headers={"X-Riot-Token": TFT_API_KEY})
     if resp.status_code != 200:
         return
 
@@ -403,7 +404,7 @@ def fetch_lol_matches(player: dict, history: dict, target_year: int, backfill: b
 
 
 def fetch_tft_matches(player: dict, history: dict, target_year: int, backfill: bool = False):
-    if not RIOT_API_KEY:
+    if not TFT_API_KEY:
         return
     key = f"{player['riot_name']}#{player['riot_tag']}"
     puuid = history["puuids"].get(key)
@@ -416,7 +417,7 @@ def fetch_tft_matches(player: dict, history: dict, target_year: int, backfill: b
         history["puuids"][key] = puuid
 
     year_start_ts = int(datetime(target_year, 1, 1, tzinfo=LOCAL_TZ).timestamp())
-    headers = {"X-Riot-Token": RIOT_API_KEY}
+    headers = {"X-Riot-Token": TFT_API_KEY}
 
     all_match_ids = []
     start = 0
@@ -1201,10 +1202,9 @@ def build_summary_and_embeds(players: list[dict], history: dict, target_year: in
     if ranked_players:
         max_week = max(p["week_sec"] for p in ranked_players)
         grinders = [p["name"] for p in ranked_players if p["week_sec"] == max_week]
-        min_week = min(p["week_sec"] for p in ranked_players)
-        grasses = [p["name"] for p in ranked_players if p["week_sec"] == min_week]
-        group_lines.append(f"🔥 **Biggest Grinder (7d):** {', '.join(grinders)} (`{fmt_duration(max_week)}`)")
-        group_lines.append(f"🌿 **Touch Grass Award (7d):** {', '.join(grasses)} (`{fmt_duration(min_week)}`)")
+        group_lines.append(
+            f"🌿 **Touch Grass Award (7d):** {', '.join(grinders)} (`{fmt_duration(max_week)}`) — *go touch grass for once*"
+        )
 
         mvp_pool = [p for p in ranked_players if (p["week_rw"] + p["week_rl"]) >= 5]
         if mvp_pool:
