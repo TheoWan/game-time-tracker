@@ -1366,11 +1366,13 @@ def main():
     save_json(SUMMARY_FILE, summary)
 
     if args.post and DISCORD_WEBHOOK_URL:
-        post_embeds = embeds
         if args.only_player:
             target = args.only_player.strip().lower()
             header = embeds[:1]
-            player_embeds = embeds[1:-1] if len(embeds) > 2 else embeds[1:]
+            player_embeds = [
+                e for e in embeds[1:]
+                if "Weekly Awards & Duos" not in e.get("title", "")
+            ]
             matched = [
                 e for e in player_embeds
                 if e.get("title", "").lower().startswith(f"{target} ")
@@ -1380,6 +1382,14 @@ def main():
                 post_embeds = header + matched
             else:
                 print(f"[Discord] No embed matched --only-player={args.only_player!r}; skipping post.", flush=True)
+                return
+        else:
+            post_embeds = [
+                e for e in embeds
+                if "Weekly Awards & Duos" in e.get("title", "")
+            ]
+            if not post_embeds:
+                print("[Discord] No Weekly Awards & Duos embed to post; skipping.", flush=True)
                 return
 
         batches = chunk_embeds_for_discord(post_embeds)
