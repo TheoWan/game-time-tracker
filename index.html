@@ -486,7 +486,7 @@
             valSec: 0, valGames: 0,
             tftSec: 0, tftGames: 0,
             todaySec: 0, todayWins: 0, todayLosses: 0,
-            weekSec: 0,
+            weekSec: 0, weekRankedWins: 0, weekRankedLosses: 0,
             lolRankedWins: 0, lolRankedLosses: 0, lolRankedResults: [],
             valRankedWins: 0, valRankedLosses: 0, valRankedResults: [],
             tftRankedWins: 0, tftRankedLosses: 0, tftRankedResults: [],
@@ -508,8 +508,9 @@
       }
 
       const yearMatches = [];
+      const sharedMatches = {};
 
-      for (const m of Object.values(rawHistory.matches || {})) {
+      for (const [entryKey, m] of Object.entries(rawHistory.matches || {})) {
         const owner = accountToOwner[m.player];
         if (!owner) continue;
         const s = stats[owner];
@@ -526,8 +527,29 @@
 
         if (gameFilter !== "ALL" && m.game !== gameFilter) continue;
 
+        // Track rolling today / last 7d stats regardless of selected year
+        if (dStr === todayStr) {
+          s.todaySec += dur;
+          if (m.won === true) s.todayWins++;
+          else if (m.won === false) s.todayLosses++;
+        }
+        if (m.started_at >= weekCutoffSec) {
+          s.weekSec += dur;
+          if (isRanked && typeof m.won === "boolean") {
+            if (m.won) s.weekRankedWins++;
+            else s.weekRankedLosses++;
+          }
+        }
+
         const mYear = Number(dStr.slice(0, 4));
         if (mYear !== year) continue;
+
+        const parts = entryKey.split(":");
+        if (parts.length >= 3 && typeof m.won === "boolean" && (m.game === "lol" || m.game === "valorant")) {
+          const smKey = `${m.game}:${parts[parts.length - 1]}`;
+          if (!sharedMatches[smKey]) sharedMatches[smKey] = {};
+          sharedMatches[smKey][owner] = m.won;
+        }
 
         s.dailySecs[dStr] = (s.dailySecs[dStr] || 0) + dur;
 
@@ -572,24 +594,33 @@
           e.assists += Number(m.assists || 0);
         }
 
-        if (dStr === todayStr) {
-          s.todaySec += dur;
-          if (m.won === true) s.todayWins++;
-          else if (m.won === false) s.todayLosses++;
-        }
-        if (m.started_at >= weekCutoffSec) {
-          s.weekSec += dur;
-        }
-
         yearMatches.push({ ...m, owner, dateStr: dStr });
       }
 
       yearMatches.sort((a, b) => b.started_at - a.started_at);
 
+      const duoMap = {};
+      for (const ownersMap of Object.values(sharedMatches)) {
+        const names = Object.keys(ownersMap).sort();
+        if (names.length < 2) continue;
+        for (let i = 0; i < names.length; i++) {
+          for (let j = i + 1; j < names.length; j++) {
+            const pair = `${names[i]} + ${names[j]}`;
+            if (!duoMap[pair]) duoMap[pair] = { pair, games: 0, wins: 0 };
+            duoMap[pair].games++;
+            if (ownersMap[names[i]] && ownersMap[names[j]]) duoMap[pair].wins++;
+          }
+        }
+      }
+      const topDuos = Object.values(duoMap)
+        .sort((a, b) => b.games - a.games || (b.wins / b.games) - (a.wins / a.games) || a.pair.localeCompare(b.pair))
+        .slice(0, 10);
+
       return {
         year, todayStr, currentYear, daysInYear, daysElapsed,
         players: Object.values(stats).sort((a, b) => (b.lolSec + b.valSec + b.tftSec) - (a.lolSec + a.valSec + a.tftSec)),
         yearMatches,
+        topDuos,
       };
     }
 
@@ -709,6 +740,56 @@
       `;
     }
 
+    function renderAwardsCard(players, topDuos, year) {
+      if (!players.length) return "";
+      const grinder = [...players].sort((a, b) => b.weekSec - a.weekSec)[0];
+      const grass = [...players].sort((a, b) => a.weekSec - b.weekSec)[0];
+      const mvpPool = players.filter(p => (p.weekRankedWins + p.weekRankedLosses) >= 5);
+      const mvp = mvpPool.sort((a, b) =>
+        (b.weekRankedWins / (b.weekRankedWins + b.weekRankedLosses)) -
+        (a.weekRankedWins / (a.weekRankedWins + a.weekRankedLosses))
+      )[0];
+
+      const mvpHtml = mvp ? `
+        <div class="stat-box">
+          <div class="stat-label">👑 Weekly MVP (5+ Ranked)</div>
+          <div class="stat-value ok">${esc(mvp.name)}</div>
+          <div class="stat-sub">${((mvp.weekRankedWins / (mvp.weekRankedWins + mvp.weekRankedLosses)) * 100).toFixed(1)}% (${mvp.weekRankedWins}W-${mvp.weekRankedLosses}L)</div>
+        </div>` : "";
+
+      const duosHtml = topDuos.length ? `
+        <div style="margin-top:14px;">
+          <div class="stat-label" style="margin-bottom:8px;">🤝 Top Duos (${year})</div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            ${topDuos.map(d => `
+              <span class="badge badge-blue">
+                ${esc(d.pair)}: ${Math.round((d.wins / d.games) * 100)}% WR (${d.wins}W-${d.games - d.wins}L)
+              </span>
+            `).join("")}
+          </div>
+        </div>` : "";
+
+      return `
+        <div class="card">
+          <div class="card-title"><span>🏅 ${year} Weekly Awards & Duos</span></div>
+          <div class="banner-grid" style="margin-bottom:0;">
+            <div class="stat-box">
+              <div class="stat-label">🔥 Biggest Grinder (7d)</div>
+              <div class="stat-value">${esc(grinder.name)}</div>
+              <div class="stat-sub">${fmtDuration(grinder.weekSec)}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">🌿 Touch Grass Award (7d)</div>
+              <div class="stat-value">${esc(grass.name)}</div>
+              <div class="stat-sub">${fmtDuration(grass.weekSec)}</div>
+            </div>
+            ${mvpHtml}
+          </div>
+          ${duosHtml}
+        </div>
+      `;
+    }
+
     function renderHeatmap(player, year, todayStr, currentYear, gameLabel) {
       const jan1 = `${year}-01-01`;
       const startDow = new Date(Date.UTC(year, 0, 1)).getUTCDay();
@@ -809,7 +890,7 @@
 
     function renderDashboard() {
       const data = computeYearData(selectedYear, selectedGame);
-      const { year, todayStr, currentYear, daysInYear, daysElapsed, players, yearMatches } = data;
+      const { year, todayStr, currentYear, daysInYear, daysElapsed, players, yearMatches, topDuos } = data;
       const ranksCache = rawHistory.ranks || {};
 
       if (selectedPlayer !== "ALL" && !players.some(p => p.name === selectedPlayer)) {
@@ -864,6 +945,10 @@
       const theo = players.find(p => p.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase());
       if (theo && (isAllPlayers || selectedPlayer.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase())) {
         html += renderBetBanner(theo, todayStr);
+      }
+
+      if (isAllPlayers) {
+        html += renderAwardsCard(players, topDuos, year);
       }
 
       const heatmapPlayer = visiblePlayers.length === 1 ? visiblePlayers[0] : (visiblePlayers.find(p => p.name.toLowerCase() === LIMIT_PLAYER_NAME.toLowerCase()) || visiblePlayers[0]);
