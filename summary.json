@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01 05:55 PM CST",
+  "updated_at": "2027-01-01 06:21 PM CST",
   "year": 2027,
   "dashboard_url": "https://theowan.github.io/game-time-tracker/?year=2027",
   "players": {
@@ -37,7 +37,7 @@
       "ytd": "1h 56m",
       "ytd_sec": 7005,
       "today": "1h 56m",
-      "week": "2h 57m",
+      "week": "2h 30m",
       "lol_time": "0h 00m (0 games)",
       "lol_ranked_time": "0h 00m (0 games)",
       "lol_unranked_time": "0h 00m (0 games)",
@@ -63,18 +63,18 @@
     },
     "unspoken": {
       "name": "Unspoken",
-      "ytd": "0h 48m",
-      "ytd_sec": 2883,
-      "today": "0h 48m (1W-1L)",
-      "week": "2h 55m",
-      "lol_time": "0h 48m (2 games)",
-      "lol_ranked_time": "0h 48m (2 games)",
+      "ytd": "1h 19m",
+      "ytd_sec": 4785,
+      "today": "1h 19m (2W-1L)",
+      "week": "3h 27m",
+      "lol_time": "1h 19m (3 games)",
+      "lol_ranked_time": "1h 19m (3 games)",
       "lol_unranked_time": "0h 00m (0 games)",
       "lol_aram_time": "0h 00m (0 games)",
       "val_time": "0h 00m (0 games)",
       "tft_time": "0h 00m (0 games)",
       "osu_time": "0h 00m",
-      "lol_wr": "50.0% (1W - 1L)",
+      "lol_wr": "66.7% (2W - 1L)",
       "val_wr": "N/A",
       "tft_wr": "N/A",
       "bet": "",
@@ -83,11 +83,11 @@
       "last_match": {
         "game": "lol",
         "champ": "Xayah",
-        "won": false,
+        "won": true,
         "ranked": true,
-        "duration_sec": 1107,
-        "started_at": 1798844512,
-        "kda": "2/3/1"
+        "duration_sec": 1902,
+        "started_at": 1798845959,
+        "kda": "4/4/8"
       }
     },
     "theo": {
@@ -565,12 +565,12 @@
     {
       "name": "Jim",
       "ytd": "1h 56m",
-      "week": "2h 57m"
+      "week": "2h 30m"
     },
     {
       "name": "Unspoken",
-      "ytd": "0h 48m",
-      "week": "2h 55m"
+      "ytd": "1h 19m",
+      "week": "3h 27m"
     },
     {
       "name": "Theo",

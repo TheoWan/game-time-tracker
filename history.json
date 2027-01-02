@@ -98,7 +98,7 @@
       "valorant": "Diamond 1 (0 RR)"
     },
     "UnspokenDG#NA1": {
-      "lol": "Gold III 49 LP"
+      "lol": "Gold III 69 LP"
     },
     "moocop#NA1": {
       "valorant": "Platinum 1 (13 RR)"
@@ -122789,34 +122789,19 @@
       "kills": 2,
       "deaths": 3,
       "assists": 1
+    },
+    "UnspokenDG#NA1:lol:NA1_5709884503": {
+      "player": "UnspokenDG#NA1",
+      "game": "lol",
+      "started_at": 1798845959,
+      "duration_sec": 1902,
+      "queue_id": 420,
+      "ranked": true,
+      "won": true,
+      "champ": "Xayah",
+      "kills": 4,
+      "deaths": 4,
+      "assists": 8
     }
-  },
-  "backfilled": [
-    "2027:China#Wan",
-    "2027:Hacks88#NA1",
-    "2027:Jeem#NA1",
-    "2027:KenGG#Hope",
-    "2027:Mikla#slurp",
-    "2027:Ouro Kronii#xHope",
-    "2027:PhiliusCornhole#C0QQ",
-    "2027:SacredStrike#NA1",
-    "2027:StaticAura#NA1",
-    "2027:Thien sama#NA1",
-    "2027:Trell1337#NA1",
-    "2027:UnspokenDG#NA1",
-    "2027:darkstar1149#GABA",
-    "2027:dialgametalclaw#BABY",
-    "2027:forbiddentaboo#na1",
-    "2027:holo#awoo",
-    "2027:iNoob5GS#NA1",
-    "2027:kuromi#cutie",
-    "2027:mazu#1141",
-    "2027:mint#tiny",
-    "2027:mochijlin#happy",
-    "2027:moocop#NA1",
-    "2027:pwee#1421",
-    "2027:racks99#NA1",
-    "2027:xDeadlySmilex#NA1",
-    "2027:\u4eba\u751f\u6d41\u6d41\u9577\u7e3d\u6703\u9047\u5230\u5e7e\u689d\u649a\u6a23#YOU"
-  ]
+  }
 }
