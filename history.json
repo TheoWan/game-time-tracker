@@ -87,15 +87,18 @@
       "lol": "Gold II 50 LP"
     },
     "StaticAura#NA1": {
-      "lol": "Gold III 15 LP"
+      "lol": "Gold III 15 LP",
+      "osu": "#1,523,658 (361pp)"
     },
     "mint#tiny": {
       "lol": "Silver IV 24 LP",
-      "valorant": "Platinum 1 (0 RR)"
+      "valorant": "Platinum 1 (0 RR)",
+      "osu": "#456,404 (2,298pp)"
     },
     "pwee#1421": {
       "lol": "Silver IV 21 LP",
-      "valorant": "Diamond 1 (0 RR)"
+      "valorant": "Diamond 1 (0 RR)",
+      "osu": "#396,067 (2,569pp)"
     },
     "UnspokenDG#NA1": {
       "lol": "Gold III 69 LP"
@@ -126,6 +129,21 @@
       "play_time": 3972569,
       "play_count": 59502,
       "osu_id": 6742421
+    },
+    "StaticAura#NA1": {
+      "play_time": 31007,
+      "play_count": 234,
+      "osu_id": 1964208
+    },
+    "mint#tiny": {
+      "play_time": 673272,
+      "play_count": 7084,
+      "osu_id": 3866223
+    },
+    "pwee#1421": {
+      "play_time": 665453,
+      "play_count": 8008,
+      "osu_id": 19235134
     }
   },
   "matches": {
